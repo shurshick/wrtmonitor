@@ -6,6 +6,15 @@ import org.junit.Test
 
 class UpdateStateTest {
     @Test
+    fun prereleasesAreExcludedFromStableUpdates() {
+        val state = resolveUpdateState(
+            currentVersion = "1.0.1",
+            response = """[{"tag_name":"v1.0.2","prerelease":true},{"tag_name":"v1.0.1"}]""",
+        )
+        assertEquals(UpdateState.UpToDate("1.0.1"), state)
+    }
+
+    @Test
     fun publishedApkProducesDownloadAction() {
         val state = resolveUpdateState(
             currentVersion = "0.49.0",

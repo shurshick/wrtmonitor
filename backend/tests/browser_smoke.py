@@ -614,7 +614,7 @@ def terminal_agent_roundtrip(device_token: str, marker: str, errors: list[str]) 
 
 def assert_page(page: Page, path: str, screenshot_name: str) -> None:
     # Device pages keep an EventSource open, so networkidle is never reached.
-    response = page.goto(f"{BASE_URL}{path}", wait_until="domcontentloaded")
+    response = page.goto(f"{BASE_URL}{path}", wait_until="load")
     assert response is not None and response.ok, (
         f"{path}: HTTP {response.status if response else 'none'}"
     )
@@ -622,7 +622,9 @@ def assert_page(page: Page, path: str, screenshot_name: str) -> None:
     overflow = page.evaluate(
         "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     )
-    assert overflow <= 1, f"{path}: horizontal overflow {overflow}px"
+    assert overflow <= 1, (
+        f"{screenshot_name} ({path}): horizontal overflow {overflow}px"
+    )
     if page.locator("#traffic-chart").count():
         page.wait_for_function(
             "document.querySelector('#traffic-chart').width > 0 && document.querySelector('#traffic-chart').height > 0"
@@ -640,7 +642,7 @@ def assert_package_refresh_state(page: Page) -> None:
     held = []
 
     def hold_refresh(route):
-        if route.request.resource_type == "fetch":
+        if route.request.headers.get("x-wrtmonitor-refresh") == "packages":
             held.append((route, route.fetch()))
         else:
             route.continue_()
@@ -673,11 +675,33 @@ def assert_package_refresh_state(page: Page) -> None:
         page.unroute(current_url, hold_refresh)
 
 
+def assert_package_upgrade_response(page: Page) -> None:
+    form = page.locator("[data-package-upgrade-form]").first
+    package_name = form.get_attribute("data-package-name")
+    endpoint = page.evaluate(
+        "(url) => new URL(url, location.href).href", form.get_attribute("action")
+    )
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_response(
+        lambda response: response.url == endpoint and response.request.method == "POST"
+    ) as submitted:
+        form.get_by_role("button").click()
+    assert submitted.value.ok, submitted.value.status
+    assert submitted.value.json()["command_id"]
+    expect(page.locator("[data-package-status]")).to_contain_text(
+        f"Обновление {package_name} поставлено в очередь"
+    )
+    expect(page.locator("details.package-updates")).to_have_attribute("open", "")
+
+
 def assert_journal_race(page: Page, *, release_before_click: bool) -> None:
     held = []
 
     def hold_background(route):
-        if route.request.resource_type == "fetch":
+        if (
+            route.request.resource_type == "fetch"
+            and route.request.headers.get("x-wrtmonitor-refresh") != "packages"
+        ):
             held.append((route, route.fetch()))
         else:
             route.continue_()
@@ -1068,12 +1092,10 @@ def run() -> None:
                     assert updates.get_attribute("open") is None
                     updates.locator(":scope > summary").click()
                     assert updates.get_attribute("open") is not None
-                    assert (
-                        updates.locator(".package-list--updates").evaluate(
-                            "node => getComputedStyle(node).overflowY"
-                        )
-                        == "auto"
+                    expect(updates.locator(".package-list--updates")).to_have_css(
+                        "overflow-y", "auto"
                     )
+                    assert_package_upgrade_response(page)
                     assert (
                         page.get_by_text("Создать резервную копию", exact=True).count()
                         == 1

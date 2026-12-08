@@ -482,6 +482,45 @@ def test_update_checks_version_before_writable_filesystem_preflight():
     )
 
 
+def test_update_staging_reports_failed_download_even_if_later_files_are_available(
+    tmp_path: Path,
+):
+    script = source_update_libraries() + f"""
+        update_source() {{ printf '%s' https://example.invalid; }}
+        download_file() {{
+            case "$1" in
+                */openwrt-agent-files.txt) printf '%s\n' lib/first.sh lib/last.sh >"$2" ;;
+                */lib/first.sh) return 1 ;;
+                *) : >"$2" ;;
+            esac
+        }}
+        if stage_update_downloads "{tmp_path.as_posix()}"; then exit 1; fi
+    """
+    subprocess.run(["sh", "-c", script], check=True)
+    assert not (tmp_path / "lib/last.sh").exists()
+
+
+def test_update_validation_aborts_on_syntax_error_in_earlier_library(tmp_path: Path):
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib/a.sh").write_text("if then\n")
+    (tmp_path / "lib/z.sh").write_text(":\n")
+    (tmp_path / "wrtmonitor-agent").write_text('AGENT_VERSION="1.0.0"\n')
+    (tmp_path / "agent-version.txt").write_text("1.0.0\n")
+    for name in (
+        "wrtmonitor.init",
+        "install-openwrt.sh",
+        "openwrt-agent-files.txt",
+        "SHA256SUMS.txt",
+        "SHA256SUMS.sig",
+    ):
+        (tmp_path / name).touch()
+    script = source_update_libraries() + f"""
+        verify_manifest_signature() {{ return 0; }}
+        if validate_download_set "{tmp_path.as_posix()}"; then exit 1; fi
+    """
+    subprocess.run(["sh", "-c", script], check=True, capture_output=True)
+
+
 def test_agent_update_uses_complete_generations_and_switches_entrypoint_last():
     source = update_sources()
     apply_flow = source.split("apply_downloaded_files()", 1)[1].split(

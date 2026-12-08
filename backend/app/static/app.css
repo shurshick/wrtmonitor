@@ -30,7 +30,8 @@
 .event-item--warning .event-item__marker { background: var(--warning); }
 .event-item--critical .event-item__marker { background: var(--danger); }
 .event-item__heading, .rule-row, .event-item__actions, .inline-fields { display: flex; align-items: center; gap: 10px; }
-.event-item__heading { justify-content: space-between; }
+.event-item__body { min-width: 0; overflow-wrap: anywhere; }
+.event-item__heading { justify-content: space-between; flex-wrap: wrap; }
 .event-item p { margin: 4px 0; }
 .event-item small, .rule-row small { color: var(--muted); display: block; }
 .event-item__actions { justify-content: flex-end; }

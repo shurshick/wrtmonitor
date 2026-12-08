@@ -42,9 +42,18 @@ class RouterRepositoryRealtimeTest {
     }
 
     @Test
-    fun reconnectsEventStreamAfterNetworkFailure() = runBlocking {
+    fun reconnectsEventStreamAfterNetworkFailure() = assertEventStreamReconnects(
+        MockResponse().setResponseCode(503)
+    )
+
+    @Test
+    fun reconnectsEventStreamAfterCleanClose() = assertEventStreamReconnects(
+        MockResponse().setHeader("Content-Type", "text/event-stream").setBody(": keepalive\n\n")
+    )
+
+    private fun assertEventStreamReconnects(firstResponse: MockResponse) = runBlocking {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(firstResponse)
         server.enqueue(
             MockResponse()
                 .setHeader("Content-Type", "text/event-stream")

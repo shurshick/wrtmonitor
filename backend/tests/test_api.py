@@ -1230,10 +1230,26 @@ def test_command_lifecycle_retry_expiry_and_idempotent_result_e2e():
     assert retry_entry["last_error"] == "Command delivery attempts exhausted"
 
     expired_id = create_diagnostics()
+    assert any(
+        item["id"] == expired_id
+        for item in client.get("/api/v1/agent/commands", headers=agent_headers).json()
+    )
     with session_factory() as session:
         expired_command = session.get(DeviceCommand, UUID(expired_id))
         expired_command.expires_at = datetime.now(UTC) - timedelta(seconds=1)
         session.commit()
+    late_start = client.post(
+        f"/api/v1/agent/commands/{expired_id}/result",
+        headers=agent_headers,
+        json={"status": "running", "result": {}},
+    )
+    assert late_start.status_code == 409
+    duplicate_start = client.post(
+        f"/api/v1/agent/commands/{command_id}/result",
+        headers=agent_headers,
+        json={"status": "running", "result": {}},
+    )
+    assert duplicate_start.status_code == 409
     polled_after_expiry = client.get("/api/v1/agent/commands", headers=agent_headers)
     assert all(item["id"] != expired_id for item in polled_after_expiry.json())
     history = client.get(
