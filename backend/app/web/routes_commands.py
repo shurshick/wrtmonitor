@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, Form, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Cookie, Depends, Form, Header, HTTPException
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from ..config import Settings
@@ -37,7 +37,7 @@ from .routes_command_preview import (
 router = APIRouter()
 
 
-@router.post("/devices/{device_id}/web-command")
+@router.post("/devices/{device_id}/web-command", response_model=None)
 def web_device_command(
     device_id: UUID,
     section: str = "overview",
@@ -123,11 +123,17 @@ def web_device_command(
     config: Settings = Depends(settings),
     db: Session = Depends(get_db),
     wrtmonitor_session: str | None = Cookie(default=None),
-) -> RedirectResponse:
+    accept: str = Header(default=""),
+) -> JSONResponse | RedirectResponse:
+    wants_json = accept == "application/json"
     if is_setup_required(db, config):
+        if wants_json:
+            raise HTTPException(status_code=409, detail="Server setup required")
         return RedirectResponse("/setup", status_code=303)
     user = web_user_from_session(wrtmonitor_session, config, db)
     if not user:
+        if wants_json:
+            raise HTTPException(status_code=401, detail="Authentication required")
         return RedirectResponse("/login", status_code=303)
     require_web_csrf(wrtmonitor_session, csrf_token, config)
     get_user_device_or_404(db, user, device_id)
@@ -247,6 +253,8 @@ def web_device_command(
         {"command_type": command_type, "source": "web", "confirmed": confirmed},
     )
     db.commit()
+    if wants_json:
+        return JSONResponse({"command_id": str(command.id), "status": command.status})
     section = section if section in DEVICE_SECTIONS else "overview"
     return RedirectResponse(f"/devices/{device_id}?section={section}", status_code=303)
 

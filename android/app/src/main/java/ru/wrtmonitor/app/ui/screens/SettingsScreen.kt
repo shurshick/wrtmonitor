@@ -413,7 +413,10 @@ private fun checkForUpdate(currentVersion: String): UpdateState {
 
 internal fun resolveUpdateState(currentVersion: String, response: String): UpdateState {
     val releases = JsonArray(response)
-    val release = (0 until releases.length()).mapNotNull { releases.optJsonObject(it) }.firstOrNull { !it.optBoolean("draft", false) } ?: throw IllegalStateException("No published releases")
+    val release = (0 until releases.length())
+        .mapNotNull { releases.optJsonObject(it) }
+        .firstOrNull { !it.optBoolean("draft", false) && !it.optBoolean("prerelease", false) }
+        ?: throw IllegalStateException("No stable releases")
     val latestVersion = release.optString("tag_name").removePrefix("v")
     val assets = release.optJsonArray("assets")
     var apkUrl: String? = null
@@ -433,7 +436,7 @@ internal fun resolveUpdateState(currentVersion: String, response: String): Updat
             releasePageUrl = release.optString("html_url"),
         )
     } else {
-        UpdateState.UpToDate(latestVersion)
+        UpdateState.UpToDate(currentVersion)
     }
 }
 

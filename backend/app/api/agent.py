@@ -191,12 +191,32 @@ def command_result(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     device = device_from_token(authorization, db)
-    command = db.get(DeviceCommand, command_id)
-    if not command or command.device_id != device.id:
+    command = db.scalar(
+        select(DeviceCommand)
+        .where(DeviceCommand.id == command_id, DeviceCommand.device_id == device.id)
+        .with_for_update()
+    )
+    if not command:
         raise HTTPException(status_code=404, detail="Command not found")
     if command.status in TERMINAL_STATUSES:
+        if payload.status == "running":
+            raise HTTPException(status_code=409, detail="Command is already finished")
         return {"status": command.status}
     now = datetime.now(UTC)
+    if command.expires_at is not None and command.expires_at < now:
+        command.status = "expired"
+        command.updated_at = command.completed_at = now
+        command.last_error = "Command expired"
+        queue_realtime_event(
+            db,
+            device.id,
+            "command.status",
+            {"command_id": str(command.id), "status": "expired"},
+        )
+        db.commit()
+        if payload.status == "running":
+            raise HTTPException(status_code=409, detail="Command expired")
+        return {"status": "expired"}
     transient_wifi_qr = command.command_type == "wifi.get_qr"
     if payload.status == "running":
         if command.status not in {"sent", "running"}:

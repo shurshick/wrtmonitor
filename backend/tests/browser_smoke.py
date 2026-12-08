@@ -673,6 +673,25 @@ def assert_package_refresh_state(page: Page) -> None:
         page.unroute(current_url, hold_refresh)
 
 
+def assert_package_upgrade_response(page: Page) -> None:
+    form = page.locator("[data-package-upgrade-form]").first
+    package_name = form.get_attribute("data-package-name")
+    endpoint = page.evaluate(
+        "(url) => new URL(url, location.href).href", form.get_attribute("action")
+    )
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_response(
+        lambda response: response.url == endpoint and response.request.method == "POST"
+    ) as submitted:
+        form.get_by_role("button").click()
+    assert submitted.value.ok, submitted.value.status
+    assert submitted.value.json()["command_id"]
+    expect(page.locator("[data-package-status]")).to_contain_text(
+        f"Обновление {package_name} поставлено в очередь"
+    )
+    expect(page.locator("details.package-updates")).to_have_attribute("open", "")
+
+
 def assert_journal_race(page: Page, *, release_before_click: bool) -> None:
     held = []
 
@@ -1068,12 +1087,10 @@ def run() -> None:
                     assert updates.get_attribute("open") is None
                     updates.locator(":scope > summary").click()
                     assert updates.get_attribute("open") is not None
-                    assert (
-                        updates.locator(".package-list--updates").evaluate(
-                            "node => getComputedStyle(node).overflowY"
-                        )
-                        == "auto"
+                    expect(updates.locator(".package-list--updates")).to_have_css(
+                        "overflow-y", "auto"
                     )
+                    assert_package_upgrade_response(page)
                     assert (
                         page.get_by_text("Создать резервную копию", exact=True).count()
                         == 1

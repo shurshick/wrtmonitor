@@ -17,12 +17,12 @@ validate_download_set() {
         verify_checksum "$sums" "$tmp_dir/$filename" "$filename" || return 1
     done
 
-    sh -n "$tmp_dir/wrtmonitor-agent"
-    sh -n "$tmp_dir/wrtmonitor.init"
-    sh -n "$tmp_dir/install-openwrt.sh"
+    sh -n "$tmp_dir/wrtmonitor-agent" || return 1
+    sh -n "$tmp_dir/wrtmonitor.init" || return 1
+    sh -n "$tmp_dir/install-openwrt.sh" || return 1
     for path in "$tmp_dir"/lib/*.sh; do
         [ -e "$path" ] || return 1
-        sh -n "$path"
+        sh -n "$path" || return 1
     done
 
     remote_version="$(remote_version_from_tmp "$tmp_dir")"
@@ -33,18 +33,18 @@ validate_download_set() {
 
 stage_update_downloads() {
     tmp_dir="$1"
-    mkdir -p "$tmp_dir/lib"
+    mkdir -p "$tmp_dir/lib" || return 1
     base="$(update_source)"
-    download_file "$base/openwrt-agent-files.txt" "$tmp_dir/openwrt-agent-files.txt"
-    download_file "$base/SHA256SUMS.txt" "$tmp_dir/SHA256SUMS.txt"
+    download_file "$base/openwrt-agent-files.txt" "$tmp_dir/openwrt-agent-files.txt" || return 1
+    download_file "$base/SHA256SUMS.txt" "$tmp_dir/SHA256SUMS.txt" || return 1
     download_file "$base/SHA256SUMS.sig" "$tmp_dir/SHA256SUMS.sig" || rm -f "$tmp_dir/SHA256SUMS.sig"
     download_file "$base/SHA256SUMS.rsa.sig" "$tmp_dir/SHA256SUMS.rsa.sig" || rm -f "$tmp_dir/SHA256SUMS.rsa.sig"
     for filename in $(manifest_entries "$tmp_dir/openwrt-agent-files.txt"); do
         case "$filename" in SHA256SUMS.txt|SHA256SUMS.sig|SHA256SUMS.rsa.sig) continue ;; esac
         target="$tmp_dir/$filename"
         target_dir="$(dirname "$target")"
-        mkdir -p "$target_dir"
-        download_file "$base/$filename" "$target"
+        mkdir -p "$target_dir" || return 1
+        download_file "$base/$filename" "$target" || return 1
     done
 }
 

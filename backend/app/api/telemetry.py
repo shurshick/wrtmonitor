@@ -16,7 +16,8 @@ from ..services.client_registry import (
     effective_client_presence,
     sync_client_inventory,
 )
-from ..services.devices import get_latest_agent_status, get_user_device_or_404
+from ..services.agent_versions import with_agent_update_view
+from ..services.devices import get_user_device_or_404
 from ..services.telemetry import (
     TELEMETRY_STALE_SECONDS,
     build_telemetry_summary,
@@ -133,7 +134,7 @@ def latest_device_telemetry(
     system["data_state"] = subsystem_data_state(
         telemetry.payload.get("system"), parent_state=state
     )
-    agent = get_latest_agent_status(db, device_id)
+    agent = with_agent_update_view(dict(telemetry.payload.get("agent") or {}))
     health = build_health_snapshot(telemetry.payload, age_seconds, agent=agent)
     return {
         "device_id": str(device_id),

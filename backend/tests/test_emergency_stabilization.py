@@ -166,7 +166,24 @@ def test_fleet_group_creation_and_capability_filtering_e2e():
                     "telemetry": {
                         "schema_version": 2,
                         "agent": {
-                            "capabilities": {"diagnostics.check_server": index == 0}
+                            "capabilities": {
+                                "diagnostics.check_server": index == 0,
+                                "config.transaction": True,
+                                "dhcp.configure": True,
+                            }
+                        },
+                        "network": {
+                            "interfaces": [
+                                {
+                                    "interface": "lan",
+                                    "ipv4-address": [
+                                        {
+                                            "address": "192.168.10.1",
+                                            "mask": 24 if index == 0 else 26,
+                                        }
+                                    ],
+                                }
+                            ],
                         },
                     },
                 },
@@ -183,3 +200,19 @@ def test_fleet_group_creation_and_capability_filtering_e2e():
         assert set(result["command_ids"]) == {routers[0]["device_id"]}
         assert set(result["skipped"]) == {routers[1]["device_id"]}
         assert "does not support capability" in next(iter(result["skipped"].values()))
+
+        payload = {
+            "command_type": "dhcp.set_pool",
+            "payload": {"start": 60, "limit": 10, "leasetime": "12h"},
+            "confirmed": True,
+            "idempotency_key": "test-key" * 16,
+        }
+        dispatch_url = f"/api/v1/fleet/groups/{group_id}/commands"
+        result = client.post(dispatch_url, headers=headers, json=payload)
+        assert result.status_code == 200
+        assert set(result.json()["command_ids"]) == {routers[0]["device_id"]}
+        assert result.json()["skipped"] == {
+            routers[1]["device_id"]: "DHCP pool exceeds the interface subnet"
+        }
+        repeat = client.post(dispatch_url, headers=headers, json=payload)
+        assert repeat.json() == result.json()

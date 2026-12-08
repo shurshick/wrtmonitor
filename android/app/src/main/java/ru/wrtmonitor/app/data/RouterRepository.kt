@@ -251,6 +251,10 @@ class RouterRepository(
                 )
                 this@callbackFlow.close()
             }
+
+            override fun onClosed(eventSource: EventSource) {
+                this@callbackFlow.close()
+            }
         }
         val source = SharedHttpClient.eventSource(
             "${serverUrl.trim().trimEnd('/')}/api/v1/devices/$deviceId/events",

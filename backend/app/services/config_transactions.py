@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
+from ipaddress import IPv4Address, IPv4Interface, ip_address, ip_network
 from typing import Any
 from uuid import UUID
 
@@ -118,24 +118,16 @@ def _interface(payload: dict[str, Any], name: str) -> dict[str, Any]:
     return next((item for item in interfaces if item.get("interface") == name), {})
 
 
-def _lan_network(payload: dict[str, Any]) -> IPv4Network | None:
-    lan = _interface(payload, "lan")
-    addresses = lan.get("ipv4") or []
-    if not addresses:
-        return None
-    prefix = 24
-    raw_network = payload.get("network") or {}
-    raw_interfaces = raw_network.get("interfaces") or raw_network.get("interface") or []
-    raw_lan = next(
-        (item for item in raw_interfaces if item.get("interface") == "lan"), {}
-    )
-    raw_addresses = raw_lan.get("ipv4-address") or []
-    if raw_addresses and isinstance(raw_addresses[0], dict):
-        prefix = int(raw_addresses[0].get("mask") or 24)
-    try:
-        return ip_network(f"{addresses[0]}/{prefix}", strict=False)
-    except ValueError:
-        return None
+def _interface_ipv4(payload: dict[str, Any], name: str) -> IPv4Interface | None:
+    interface = _interface(payload, name)
+    for address in interface.get("ipv4_details", []):
+        mask = address.get("netmask") or interface.get("netmask")
+        if mask is not None:
+            try:
+                return IPv4Interface(f"{address['address']}/{mask}")
+            except ValueError:
+                continue
+    return None
 
 
 def _current_wifi_value(
@@ -292,13 +284,24 @@ def preflight_errors(
                         + ", ".join(sorted(unknown_ports))
                     )
         elif command_type == "dhcp.set_pool":
-            if int(payload["start"]) + int(payload["limit"]) > 255:
-                errors.append("DHCP pool exceeds the IPv4 /24 host range")
+            interface = _interface_ipv4(telemetry, payload.get("interface", "lan"))
+            if interface is not None:
+                first_offset = int(payload["start"])
+                last_offset = first_offset + int(payload["limit"]) - 1
+                network = interface.network
+                if last_offset >= network.num_addresses - 1:
+                    errors.append("DHCP pool exceeds the interface subnet")
+                elif (
+                    network.network_address + first_offset
+                    <= interface.ip
+                    <= network.network_address + last_offset
+                ):
+                    errors.append("DHCP pool cannot contain the router address")
         elif command_type in {"dhcp.set_lease", "firewall.set_port_forward"}:
             address_key = "ip" if command_type == "dhcp.set_lease" else "internal_ip"
             address = IPv4Address(str(payload[address_key]))
-            lan_network = _lan_network(telemetry)
-            if lan_network and address not in lan_network:
+            lan = _interface_ipv4(telemetry, "lan")
+            if lan and address not in lan.network:
                 errors.append(f"{address_key} must belong to the current LAN subnet")
     except (KeyError, TypeError, ValueError):
         errors.append("Configuration cannot be represented as a valid network")

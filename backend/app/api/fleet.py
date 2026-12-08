@@ -1,3 +1,4 @@
+from hashlib import sha256
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -13,7 +14,8 @@ from ..services.commands import (
     ALLOWED_COMMANDS,
     validate_command_request,
 )
-from ..services.devices import device_supports
+from ..services.config_transactions import ensure_preflight_valid
+from ..services.devices import device_supports, latest_device_telemetry
 
 router = APIRouter(prefix="/api/v1/fleet", tags=["fleet"])
 
@@ -174,17 +176,25 @@ def create_group_command(
     if payload.command_type not in ALLOWED_COMMANDS:
         raise HTTPException(status_code=400, detail="Command is not allowed")
 
-    group = db.query(DeviceGroup).filter_by(id=group_id).first()
+    group = db.query(DeviceGroup).filter_by(id=group_id).with_for_update().first()
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
 
-    devices = db.query(Device).filter_by(group_id=group_id).all()
+    devices = db.query(Device).filter_by(group_id=group_id, archived_at=None).all()
     if not devices:
         raise HTTPException(status_code=400, detail="No devices in group")
 
     command_ids: dict[UUID, str] = {}
     skipped: dict[UUID, str] = {}
     for device in devices:
+        key = None
+        if payload.idempotency_key:
+            legacy_key = f"{payload.idempotency_key}_{device.id}"
+            key = (
+                legacy_key
+                if len(legacy_key) <= 128
+                else f"fleet:{sha256(legacy_key.encode()).hexdigest()}"
+            )
         try:
             normalized_payload = validate_command_request(
                 command_type=payload.command_type,
@@ -194,20 +204,28 @@ def create_group_command(
                     db, device_id, capability
                 ),
             )
+            telemetry = latest_device_telemetry(db, device.id)
+            ensure_preflight_valid(
+                payload.command_type,
+                normalized_payload,
+                telemetry.payload if telemetry else {},
+            )
+            command = create_device_command(
+                db,
+                device_id=device.id,
+                command_type=payload.command_type,
+                payload=normalized_payload,
+                created_by=user.id,
+                source="fleet_api",
+                idempotency_key=key,
+            )
         except HTTPException as exc:
-            skipped[device.id] = str(exc.detail)
+            skipped[device.id] = (
+                "; ".join(exc.detail["preflight_errors"])
+                if isinstance(exc.detail, dict) and "preflight_errors" in exc.detail
+                else str(exc.detail)
+            )
             continue
-        command = create_device_command(
-            db,
-            device_id=device.id,
-            command_type=payload.command_type,
-            payload=normalized_payload,
-            created_by=user.id,
-            source="fleet_api",
-            idempotency_key=f"{payload.idempotency_key}_{device.id}"
-            if payload.idempotency_key
-            else None,
-        )
         command_ids[device.id] = str(command.id)
 
     db.commit()
