@@ -26,7 +26,10 @@
     if (!currentCard) return;
     refreshInFlight = true;
     try {
-      const response = await fetch(window.location.href, { credentials: 'same-origin' });
+      const response = await fetch(window.location.href, {
+        credentials: 'same-origin',
+        headers: { 'X-WrtMonitor-Refresh': 'packages' },
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const copy = new DOMParser().parseFromString(await response.text(), 'text/html');
       const nextCard = copy.querySelector('[data-package-card]');

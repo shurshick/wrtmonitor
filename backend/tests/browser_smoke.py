@@ -640,7 +640,7 @@ def assert_package_refresh_state(page: Page) -> None:
     held = []
 
     def hold_refresh(route):
-        if route.request.resource_type == "fetch":
+        if route.request.headers.get("x-wrtmonitor-refresh") == "packages":
             held.append((route, route.fetch()))
         else:
             route.continue_()
@@ -696,7 +696,10 @@ def assert_journal_race(page: Page, *, release_before_click: bool) -> None:
     held = []
 
     def hold_background(route):
-        if route.request.resource_type == "fetch":
+        if (
+            route.request.resource_type == "fetch"
+            and route.request.headers.get("x-wrtmonitor-refresh") != "packages"
+        ):
             held.append((route, route.fetch()))
         else:
             route.continue_()
