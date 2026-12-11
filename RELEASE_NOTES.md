@@ -9,3 +9,5 @@
 Сервер обновляется через Docker или TrueNAS поверх существующей базы. Агент получает подписанное обновление после обновления сервера. APK устанавливается поверх предыдущей версии.
 
 Это предварительный выпуск. Физический прогон на Netis NX31 с OpenWrt не выполнен: стенд сейчас работает на Keenetic. Для тестирования сервера используйте версионный тег контейнера `ghcr.io/shurshick/wrtmonitor:1.0.2`. Стабильный `latest` остаётся на 1.0.1.
+
+WrtMonitor предоставляется «как есть», без гарантий. [Apache License 2.0](https://github.com/shurshick/wrtmonitor/blob/main/LICENSE) · [Ответственность](https://github.com/shurshick/wrtmonitor#лицензия-и-ответственность) · [Сторонние лицензии](https://github.com/shurshick/wrtmonitor/blob/main/docs/third-party-licenses.md).
