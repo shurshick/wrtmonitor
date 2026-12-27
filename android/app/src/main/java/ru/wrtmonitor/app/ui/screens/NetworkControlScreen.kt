@@ -182,7 +182,7 @@ fun NetworkControlScreen(
                         val lan = findInterface("lan")
                         val wan = findInterface("wan")
                         lanIp = lan?.optJsonArray("ipv4")?.optString(0).orEmpty()
-                        lanNetmask = lan?.optString("netmask").orEmpty()
+                        lanNetmask = lan?.optString("netmask")?.takeUnless { it == "null" }.orEmpty()
                         wanProtocol = wan?.optString("proto").orEmpty()
                         wanIp = wan?.optJsonArray("ipv4")?.optString(0).orEmpty()
                         wanNetmask = wan?.optString("netmask").orEmpty()
@@ -315,6 +315,7 @@ fun NetworkControlScreen(
                 else -> stringResource(R.string.stale_telemetry)
             },
             error = telemetry?.dataState?.kind == "error",
+            warning = true,
         )
     }
     val sectionAvailable = when (mode) {
@@ -446,7 +447,7 @@ fun NetworkControlScreen(
         }
     }
     if (mode == NetworkScreenMode.Internet && capabilities["network.lan.configure"] == true) {
-        ExpandableSettingsCard(stringResource(R.string.lan_settings), "$lanIp · $lanNetmask") {
+        ExpandableSettingsCard(stringResource(R.string.lan_settings), listOf(lanIp, lanNetmask).filter(String::isNotBlank).joinToString(" · ")) {
             OutlinedTextField(lanIp, { lanIp = it }, label = { Text(stringResource(R.string.router_ip)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OptionSelector(stringResource(R.string.netmask), lanNetmask, routerNetmaskOptions, { lanNetmask = it })
             PrimaryActionButton(

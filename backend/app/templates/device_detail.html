@@ -27,7 +27,7 @@
     <nav class="device-nav" aria-label="Разделы роутера">
       <span class="device-nav__group">Состояние</span>
       <a class="device-nav__item {{ 'is-active' if section == 'overview' else '' }}" href="/devices/{{ device.id }}?section=overview" title="Обзор"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#overview"></use></svg><span><b>Обзор</b><small>Состояние сети</small></span></a>
-      {% for key, label, icon in [('map','Карта сети','clients'),('monitor','Мониторинг','system')] %}
+      {% for key, label, icon in [('map','Карта сети','network'),('monitor','Мониторинг','activity')] %}
       <a class="device-nav__item {{ 'is-active' if section == key else '' }}" href="/devices/{{ device.id }}?section={{ key }}" title="{{ label }}" aria-label="{{ label }}"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#{{ icon }}"></use></svg><span><b>{{ label }}</b></span></a>
       {% endfor %}
       <span class="device-nav__group">Подключения</span>
@@ -49,7 +49,12 @@
   <div class="device-content" data-section="{{ section }}">
     <header class="device-header">
       <div>
-        <div class="device-header__title-row"><h1>{{ device.name or device.hostname or 'Роутер' }}</h1><span class="status status--{{ device.status|lower }}">{{ device.status|status_label }}</span></div>
+        <div class="device-header__title-row"><h1>{{ {
+          'overview':'Обзор сети', 'map':'Карта сети', 'monitor':'Мониторинг',
+          'internet':'Интернет и интерфейсы', 'vpn':'VPN', 'clients':'Подключённые устройства',
+          'wifi':'Wi-Fi', 'rules':'Сетевые правила', 'system':'Система',
+          'hardware':'Оборудование', 'management':'Обслуживание', 'terminal':device.name or device.hostname or 'Роутер'
+        }[section] }}</h1><span class="status status--{{ device.status|lower }}">{{ device.status|status_label }}</span></div>
         <p class="device-meta">{{ device.firmware or 'Прошивка не определена' }} · Последняя связь {{ latest }}</p>
       </div>
       <a class="button button--secondary device-refresh" href="/devices/{{ device.id }}?section={{ section }}{% if section == 'management' %}&command_page={{ command_pagination.page }}{% endif %}"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#refresh"></use></svg><span>Обновить</span></a>
@@ -60,28 +65,20 @@
     {% elif section == 'map' %}
       {% include "partials/map.html" %}
     {% elif section == 'internet' %}
-      <div class="section-heading"><p class="eyebrow">Подключение</p><h2>Интернет и интерфейсы</h2><p>Состояние WAN, адреса, шлюзы и физические сетевые порты.</p></div>
       {% include "partials/network.html" %}
     {% elif section == 'clients' %}
-      <div class="section-heading"><p class="eyebrow">Домашняя сеть</p><h2>Подключённые устройства</h2><p>Клиенты локальной сети и постоянные DHCP-адреса.</p></div>
       {% include "partials/clients.html" %}
     {% elif section == 'wifi' %}
-      <div class="section-heading"><p class="eyebrow">Беспроводная сеть</p><h2>Wi-Fi</h2><p>Радиомодули, имена сетей, безопасность и каналы.</p></div>
       {% include "partials/wifi.html" %}
     {% elif section == 'rules' %}
-      <div class="section-heading"><p class="eyebrow">Безопасность и маршрутизация</p><h2>Сетевые правила</h2><p>Межсетевой экран, доступ из интернета, статические маршруты и UPnP.</p></div>
       {% include "partials/rules.html" %}
     {% elif section == 'vpn' %}
-      <div class="section-heading"><p class="eyebrow">Защищённые соединения</p><h2>VPN</h2><p>WireGuard, OpenVPN и правила выбора туннеля.</p></div>
       {% include "partials/vpn.html" %}
     {% elif section == 'system' %}
-      <div class="section-heading"><p class="eyebrow">Роутер</p><h2>Система</h2><p>Ресурсы устройства, службы и системные действия.</p></div>
       {% include "partials/system.html" %}
     {% elif section == 'hardware' %}
-      <div class="section-heading"><p class="eyebrow">Аппаратная платформа</p><h2>Оборудование</h2><p>Наблюдаемая идентичность, процессор и реальные температурные датчики.</p></div>
       {% include "partials/hardware.html" %}
     {% elif section == 'management' %}
-      <div class="section-heading"><p class="eyebrow">Служебный раздел</p><h2>Обслуживание</h2><p>Обновление агента, диагностика и история команд.</p></div>
       {% include "partials/agent.html" %}
       {% include "partials/router_maintenance.html" %}
       <section class="section">{% include "partials/commands.html" %}</section>

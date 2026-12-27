@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/css/responsive.css">
   <link rel="stylesheet" href="/static/css/web-redesign.css">
   <link rel="stylesheet" href="/static/css/workspace.css">
+  {% if section == 'map' %}<link rel="stylesheet" href="/static/css/network-map.css">{% endif %}
   <script defer src="/static/workspace.js"></script>
   <script defer src="/static/theme.js"></script>
   <script defer src="/static/shell.js"></script>
@@ -21,15 +22,15 @@
     <div class="app-header__content">
       <div class="app-header__leading">
         <button class="icon-button app-nav-toggle" type="button" data-nav-toggle aria-controls="device-sidebar" aria-expanded="false" title="Открыть навигацию" aria-label="Открыть навигацию"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg></button>
-        <a class="brand" href="/devices"><span class="brand__mark">W</span><span>WrtMonitor</span></a>
+        <a class="brand" href="/devices"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1874f6" rx="8"/><path d="M6 11l5 12 5-10 5 10 5-12" stroke="white" fill="none" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="16" cy="7" r="1.7" fill="white"/></svg><span>WrtMonitor</span></a>
         {% block context_controls %}{% endblock %}
       </div>
       <div class="app-header__actions">
         <nav class="global-nav" aria-label="Основная навигация">
-          <a class="header-link" href="/fleet" title="Группы роутеров" aria-label="Группы роутеров"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#clients"></use></svg><span>Группы</span></a>
-          <a class="header-link" href="/devices"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#router"></use></svg><span>Роутеры</span></a>
-          <a class="header-link" href="/events"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#events"></use></svg><span>События</span></a>
-          <a class="header-link" href="/account"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#account"></use></svg><span>Сервер</span></a>
+          <a class="header-link" href="/fleet" {% if request is defined and request.url.path == '/fleet' %}aria-current="page"{% endif %} title="Группы роутеров" aria-label="Группы роутеров"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#clients"></use></svg><span>Группы</span></a>
+          <a class="header-link" href="/devices" {% if request is defined and request.url.path == '/devices' %}aria-current="page"{% endif %} aria-label="Роутеры"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#router"></use></svg><span>Роутеры</span></a>
+          <a class="header-link" href="/events" {% if request is defined and request.url.path == '/events' %}aria-current="page"{% endif %} aria-label="События"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#events"></use></svg><span>События</span></a>
+          <a class="header-link" href="/account" {% if request is defined and request.url.path == '/account' %}aria-current="page"{% endif %} aria-label="Сервер"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#account"></use></svg><span>Сервер</span></a>
         </nav>
         <button class="icon-button theme-toggle" type="button" data-theme-toggle title="Сменить тему" aria-label="Сменить тему">
           <svg class="ui-icon" aria-hidden="true"><use data-theme-icon href="/static/icons.svg#sun"></use></svg>

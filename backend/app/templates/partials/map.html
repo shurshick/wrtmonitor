@@ -1,32 +1,61 @@
-{% set connected = clients|selectattr('online')|list %}
-<section class="topology card">
-  <div class="topology-map">
-    <h2>Карта сети</h2>
-    <p>Интернет · {{ health['items']['wan'].label }}</p>
-    <a href="?section=hardware" class="map-root">
+{% macro icon(name) -%}
+<svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"/></svg>
+{%- endmacro %}
+<section class="network-map">
+  {% if device.status != 'online' %}
+  <p class="notice notice--warning">Связь с роутером потеряна. Подключения и статусы показаны на момент последней связи: {{ latest }}.</p>
+  {% endif %}
+  <div class="map-tools">
+    <strong aria-live="polite">Устройства · <span data-count>{{ clients|length }}</span></strong>
+    <input type="search" aria-label="Поиск по имени, IP или MAC" placeholder="Имя, IP или MAC" data-map-search>
+    <label><input type="checkbox" data-online> Только в сети</label>
+    <button class="button button--secondary" type="button" data-fold>Свернуть все</button>
+    <button class="button button--ghost" type="button" data-reset>Сбросить</button>
+  </div>
+  <div class="upstream">
+    <a class="internet" href="?section=internet">{{ icon('internet') }}<b>Интернет</b><small>{{ health['items']['wan'].label if device.status == 'online' else 'Нет свежих данных' }}</small></a>
+    <div class="wan"></div>
+    <a href="?section=hardware" class="gateway">
       {% include "partials/equipment.html" %}
-      <strong>{{ device.name or device.hostname or 'OpenWrt' }}</strong>
+      <b>{{ device.name or device.hostname or 'OpenWrt' }}</b>
       <small>{{ device.status|status_label }} · {{ latest }}</small>
     </a>
-    <div class="map-branches">
-    {% for label, members in connected|groupby('link_group') %}
-      <button type="button" class="button--secondary" data-group="{{ label }}" aria-pressed="false">{{ label }} <b>{{ members|length }}</b></button>
-    {% endfor %}
-    </div>
   </div>
-  <div class="map-directory">
-    <h3>Устройства · <span data-count>{{ connected|length }}</span></h3>
-    <input type="search" aria-label="Поиск по имени, IP или MAC" placeholder="Имя, IP или MAC" data-map-search>
-    <button type="button" class="button--ghost" data-reset>Сбросить</button>
-    <div class="map-list">
-    {% for client in connected %}
-      <details data-link="{{ client.link_group }}">
-        <summary>{{ client.display_name or client.hostname or client.mac }}<small>{{ client.current_ipv4 or client.ip_address or 'Нет IP' }} · {{ client.link_group }}</small></summary>
-        <p>{{ client.mac }} · {{ client.interface or 'Нет интерфейса' }}</p>
-        <a href="?section=clients#client-{{ client.mac|replace(':','') }}">Параметры клиента</a>
-      </details>
+  <div class="tree">
+    {% for label, members in clients|groupby('link_group') %}
+    <details class="branch" open>
+      <summary class="branchName">
+        {{ icon('wifi' if label.startswith('Wi-Fi') else 'router' if label == 'Ethernet' else 'clients') }}
+        <span><b>{{ label }}</b><small data-total>{{ members|selectattr('online')|list|length }} из {{ members|length }} в сети</small></span>
+        {{ icon('chevron') }}
+      </summary>
+      {% for client in members|sort(attribute='online',reverse=true) %}
+      {% set name = client.display_name or client.hostname or client.mac %}
+      {% set symbol = {'phone':'smartphone', 'computer':'monitor', 'tablet':'tablet', 'tv':'tv',
+                       'speaker':'speaker', 'camera':'camera', 'printer':'printer', 'storage':'hard-drive',
+                       'router':'router', 'iot':'cpu'}.get(client.device_type, 'monitor') %}
+      {% set ip = client.current_ipv4 or client.ip_address or 'Нет IP' %}
+      <div class="leaf {{ '' if client.online else 'offline' }}">
+        <button class="device" aria-label="{{ name }} · {{ ip }} · {{ 'В сети' if client.online else 'Не в сети' }}" type="button" data-link="{{ label }}" data-mac="{{ client.mac }}" aria-pressed="false">
+          <span class="symbol">{{ icon(symbol) }}</span>
+          <span><b>{{ name }}</b><small>{{ ip }}{% if not client.online %} · Не в сети{% endif %}</small></span>
+        </button>
+        <template>
+          <div class="path">{{ device.name or 'OpenWrt' }} › {{ label }} › <b>{{ name }}</b></div>
+          <div class="info">
+            <div class="identity"><span class="symbol">{{ icon(symbol) }}</span><div><b>{{ name }}</b><small>{{ 'В сети' if client.online else 'Не в сети' }}</small></div></div>
+            <div><small>IP-адрес</small><b>{{ ip }}</b></div>
+            <div><small>MAC-адрес</small><b>{{ client.mac }}</b></div>
+            <div><small>Интерфейс</small><b>{{ client.interface or 'Нет данных' }}</b></div>
+            {% if client.link_signal is number %}<div><small>Сигнал</small><b>{{ client.link_signal }} дБм</b></div>{% endif %}
+            <a class="button button--secondary" href="?section=clients#client-{{ client.mac|replace(':','') }}">Параметры клиента</a>
+          </div>
+        </template>
+      </div>
+      {% endfor %}
+    </details>
     {% endfor %}
-    <p data-no-clients {% if connected %}hidden{% endif %}>Нет подходящих устройств</p>
-    </div>
   </div>
+  <p data-no-clients {% if clients %}hidden{% endif %}>Нет подходящих устройств</p>
+  <div class="details" aria-live="polite" hidden></div>
 </section>

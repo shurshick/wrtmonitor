@@ -49,7 +49,11 @@ def record_device_telemetry_metric(
         .limit(1)
     ).first()
     rx_bps = tx_bps = None
-    if previous is not None:
+    source = (payload.get("traffic") or {}).get("source")
+    if (
+        previous is not None
+        and (previous.interfaces or {}).get("traffic_source") == source
+    ):
         elapsed = (created_at - previous.created_at).total_seconds()
         if elapsed > 0:
             if (
@@ -90,7 +94,7 @@ def record_device_telemetry_metric(
         if storage_total and storage_available is not None
         else None,
         client_count=_optional_int(summary.get("client_count")),
-        interfaces={"items": network.get("interfaces") or []},
+        interfaces={"items": network.get("interfaces") or [], "traffic_source": source},
         wifi={
             "radios": wifi.get("radios") or [],
             "station_count": wifi.get("station_count"),
@@ -221,13 +225,17 @@ def build_telemetry_history(
 ) -> list[dict[str, Any]]:
     points: list[dict[str, Any]] = []
     previous: tuple[datetime, int, int] | None = None
+    previous_source = None
     for row in rows:
         payload = row.payload if isinstance(row.payload, dict) else {}
         summary = build_telemetry_summary(payload)
+        source = (payload.get("traffic") or {}).get("source")
         rx_bytes = _safe_int(summary.get("traffic_rx_bytes"))
         tx_bytes = _safe_int(summary.get("traffic_tx_bytes"))
         rx_bps = tx_bps = 0
-        if previous is not None:
+        if source != previous_source or (source and previous is None):
+            rx_bps = tx_bps = None
+        elif previous is not None:
             previous_at, previous_rx, previous_tx = previous
             elapsed = (row.created_at - previous_at).total_seconds()
             if elapsed > 0:
@@ -263,6 +271,7 @@ def build_telemetry_history(
                 "client_count": _safe_int(summary.get("client_count")),
             }
         )
+        previous_source = source
         previous = (row.created_at, rx_bytes, tx_bytes)
     return points
 

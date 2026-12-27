@@ -1079,6 +1079,64 @@ def test_installer_bootstraps_runtime_dependencies():
     assert "wrtmonitor-agent ensure-dependencies" in source
 
 
+def test_traffic_counters_above_2gib_and_bridge_ports(tmp_path):
+    shell = shell_path()
+    if not shell:
+        pytest.skip("sh is not available")
+    env = shell_env()
+    env["WRTMONITOR_SYSTEM_ROOT"] = tmp_path.as_posix()
+    (tmp_path / "sys/class/net/br-lan/bridge").mkdir(parents=True)
+    stats = tmp_path / "proc/net/dev"
+    stats.parent.mkdir(parents=True)
+
+    def read():
+        return json.loads(
+            subprocess.check_output(
+                [shell, "-c", ". ./telemetry_system.sh; traffic_json"],
+                cwd=LIB_DIR,
+                env=env,
+                text=True,
+            )
+        )
+
+    assert read() == {"rx_bytes": None, "tx_bytes": None}
+    stats.write_text(
+        "header\nheader\nlo: 25 0 0 0 0 0 0 0 25\n"
+        "br-lan: 100 0 0 0 0 0 0 0 200\n"
+        "eth0: 2327468575 0 0 0 0 0 0 0 4294967296\n"
+        "eth1: 10 0 0 0 0 0 0 0 12\n"
+    )
+    assert read() == {
+        "source": "netdev_no_bridges",
+        "rx_bytes": 2327468585,
+        "tx_bytes": 4294967308,
+    }
+
+
+@pytest.mark.parametrize("radio", [False, True])
+def test_wifi_tools_required_only_with_radio(radio, tmp_path):
+    shell = shell_path()
+    if not shell:
+        pytest.skip("sh is not available")
+    if radio:
+        (tmp_path / "sys/class/ieee80211/phy0").mkdir(parents=True)
+    script = """
+        set -eu
+        . ./dependencies.sh
+        . ./telemetry_wifi.sh
+        iw() { return 1; }
+        required_dependency_specs
+    """
+    env = shell_env()
+    env["WRTMONITOR_SYSTEM_ROOT"] = tmp_path.as_posix()
+    specs = subprocess.check_output(
+        [shell, "-c", script], cwd=LIB_DIR, text=True, env=env
+    ).splitlines()
+    assert "nlbw|nlbwmon" in specs
+    for spec in ("iw|iw", "iwinfo|iwinfo"):
+        assert (spec in specs) is radio
+
+
 def test_required_dependency_manifest_covers_runtime_features():
     source = read_text(LIB_DIR / "dependencies.sh")
     for dependency in (

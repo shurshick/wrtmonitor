@@ -1,5 +1,5 @@
-{% set ns = namespace(wan=None) %}
-{% for item in interfaces %}{% if item.interface == 'wan' %}{% set ns.wan = item %}{% endif %}{% endfor %}
+{% set ns = namespace(wan=None, route=None) %}
+{% for item in interfaces %}{% if item.gateway and (item.interface == 'wan' or not ns.route) %}{% set ns.route = item %}{% endif %}{% if item.interface == 'wan' %}{% set ns.wan = item %}{% endif %}{% endfor %}
 
 {% set summary = 'Нет связи с роутером' if device.status != 'online' else ('Проверьте сеть' if health.overall != 'ok' else ('Сеть в порядке' if health['items']['dns'].state == 'ok' and health['items']['wan'].state == 'ok' else 'Роутер на связи')) %}
 {% set health_strip %}
@@ -11,24 +11,32 @@
 </section>
 {% endset %}
 {% if section == 'overview' %}
-<section class="network-intro">
-  <div>
-    <span class="status status--{{ device.status|lower }}">{{ device.status|status_label }}</span>
-    <h2>{{ summary }}</h2>
-    <p>WAN: {{ health['items']['wan'].label }} · DNS: {{ health['items']['dns'].label }}</p>
-    <a class="button" href="?section=map">Карта сети</a>
-    <a class="button button--secondary" href="?section=monitor">Мониторинг</a>
-  </div>
-  {% include "partials/equipment.html" %}
-  <div class="intro-facts">
-    <h3>{{ device.model or device.name or 'OpenWrt' }}</h3>
-    <p>Время работы: {{ system.get('uptime')|duration if system.get('uptime') is not none else 'нет данных' }}</p>
-    <div>Температура <b>{{ health['items']['temperature'].detail }}</b></div>
-    <div>Память <b>{{ system_view.memory_percent }}%</b></div>
-    <div>В сети <b>{{ online_client_count }}</b></div>
-  </div>
-</section>
-{% else %}<h2>Мониторинг</h2>{% endif %}
+{% if device.status != 'online' %}<p class="notice notice--warning">Нет связи с роутером. Показаны последние полученные данные.</p>{% endif %}
+<nav class="network-intro" aria-label="{{ summary }}">
+  <a href="?section=internet">
+    <svg aria-hidden="true" viewBox="0 0 110 86"><g stroke="currentColor" fill="var(--wash)" stroke-width="2.2"><circle cx="55" cy="43" r="29"/><ellipse cx="55" cy="43" rx="14" ry="29"/><path d="M27 43h56M55 14v58M31 27q24 12 48 0M31 59q24-12 48 0" fill="none"/></g></svg>
+    <strong>Интернет</strong>
+    <small>{% if device.status == 'online' %}{{ health['items']['wan'].label }} · DNS: {{ health['items']['dns'].label }}{% else %}Нет свежих данных{% endif %}</small>
+  </a>
+  {% if ns.route %}
+  <a href="?section=internet">
+    <svg aria-hidden="true" viewBox="0 0 110 86"><defs><linearGradient id="box" x2="0.2" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d4e0ef"/></linearGradient></defs><path d="M12 49 24 26Q25 23 30 23H80Q85 23 86 26L98 49V59Q98 65 91 65H19Q12 65 12 59Z" fill="url(#box)" stroke="#97abc4"/><rect x="12" y="46" width="86" height="19" rx="6" fill="#e1eaf5" stroke="#9eafc6"/><path d="M24 55h5m5 0h5m5 0h5" stroke="#0aab86" stroke-width="2.5" stroke-linecap="round"/><path d="M71 55h15" stroke="#7e8da5" stroke-width="2.5" stroke-linecap="round"/><path d="M46 35h18" stroke="#4087ed" stroke-width="3" stroke-linecap="round"/></svg>
+    <strong>Шлюз</strong><small>{{ ns.route.gateway }}</small>
+  </a>
+  {% endif %}
+  <a href="?section=map">
+    {% include "partials/equipment.html" %}
+    <strong>{{ device.name or device.hostname or 'OpenWrt' }}</strong>
+    <small>Карта сети</small>
+  </a>
+  {% if not ns.route %}<a href="?section=clients">
+    <svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#clients"/></svg>
+    <strong>Клиенты</strong>
+    <small>В сети: {{ online_client_count }}</small>
+  </a>
+  {% endif %}
+</nav>
+{% endif %}
 <div class="health-bar {{ 'is-online' if health.overall == 'ok' else 'is-warning' }}">
   <div class="health-bar__state"><span class="health-bar__dot"></span><div><strong>{{ summary }}</strong><small>{{ device.model or 'OpenWrt-устройство' }} · время работы {{ system.get('uptime')|duration if system.get('uptime') is not none else 'нет данных' }}</small></div></div>
   <div class="health-bar__updated"><span>Последние данные</span><strong data-live-updated>{{ age ~ ' сек назад' if age is not none else 'нет данных' }}</strong></div>
@@ -42,27 +50,24 @@
   {% for alert in telemetry_alerts %}<div class="notice notice--{{ 'danger' if alert.level == 'critical' else 'warning' }}"><strong>{{ alert.message }}</strong></div>{% endfor %}
 </div>{% endif %}
 
-{% if section == 'overview' %}
-<section class="daily-actions" aria-label="Быстрые действия">
-  <div class="daily-actions__heading"><span class="eyebrow">Ежедневное управление</span><strong>Быстрые действия</strong></div>
-  {% if supports.system_reboot %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview" onsubmit="return confirm('Перезагрузить роутер? Связь пропадёт на несколько минут.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="router.reboot"><input type="hidden" name="confirmed" value="true"><button class="button button--secondary button--small" type="submit">Перезагрузить</button></form>{% endif %}
-  {% if supports.wifi_toggle and quick_wifi.available %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="wifi.set_enabled"><input type="hidden" name="confirmed" value="true"><input type="hidden" name="enabled" value="{{ 'false' if quick_wifi.enabled else 'true' }}"><input type="hidden" name="radio" value="{{ quick_wifi.radio }}"><button class="button button--secondary button--small" type="submit">Wi-Fi: {{ 'выключить' if quick_wifi.enabled else 'включить' }}</button></form>{% endif %}
-  {% if supports.wifi_guest and quick_guest.configured %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="wifi.set_guest"><input type="hidden" name="confirmed" value="true"><input type="hidden" name="enabled" value="{{ 'false' if quick_guest.enabled else 'true' }}"><input type="hidden" name="radio" value="{{ quick_guest.radio }}"><input type="hidden" name="ssid" value="{{ quick_guest.ssid }}"><button class="button button--secondary button--small" type="submit">Гостевая: {{ 'выключить' if quick_guest.enabled else 'включить' }}</button></form>{% else %}<a class="button button--secondary button--small" href="/devices/{{ device.id }}?section=wifi">Настроить гостевую</a>{% endif %}
-  <a class="button button--secondary button--small" href="/devices/{{ device.id }}?section=clients">Заблокировать клиента</a>
-  {% if supports.diagnostics %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="diagnostics.run"><input type="hidden" name="confirmed" value="true">{% for check in ['server','dns','route','wifi','dependencies'] %}<input type="hidden" name="diagnostics_checks" value="{{ check }}">{% endfor %}<button class="button button--small" type="submit">Проверить сеть</button></form>{% endif %}
-  <a class="button button--secondary button--small" href="/devices/{{ device.id }}/diagnostic-report">Скачать отчёт</a>
-</section>
 
-{% endif %}
 <div class="dashboard-grid">
   <section class="dashboard-card dashboard-card--traffic" data-live-monitor data-endpoint="/devices/{{ device.id }}/live">
     <header class="dashboard-card__header">
-      <div><span class="eyebrow">Мониторинг</span><h2>Трафик WAN</h2></div>
-      <span class="status status--{{ 'online' if ns.wan and ns.wan.up else 'offline' }}">{{ 'Подключено' if ns.wan and ns.wan.up else 'Нет связи' }}</span>
+      <div><span class="eyebrow">Мониторинг</span><h2>Сетевой трафик</h2>{% if section == 'overview' %}<a href="?section=monitor">Мониторинг</a>{% endif %}</div>
+      {% if device.status != 'online' or not ns.wan %}
+      <span class="muted">{{ 'Последние данные' if device.status != 'online' else 'WAN не определён' }}</span>
+      {% else %}
+      <span class="status status--{{ 'online' if ns.wan.up else 'offline' }}">{{ 'Подключено' if ns.wan.up else 'Нет связи' }}</span>
+      {% endif %}
     </header>
     <div class="live-rates">
       <div><span class="live-rates__mark live-rates__mark--rx"></span><span>Приём</span><strong data-live-rx>0 бит/с</strong></div>
       <div><span class="live-rates__mark live-rates__mark--tx"></span><span>Передача</span><strong data-live-tx>0 бит/с</strong></div>
+    </div>
+    <div class="chart-layout">
+      <div class="chart-y-axis" aria-hidden="true"><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span></div>
+      <div class="chart-plot"><div class="traffic-chart"><canvas id="traffic-chart" aria-label="История показателей"></canvas><div class="traffic-chart__empty" data-chart-empty>Накопление данных…</div></div><div class="chart-x-axis" aria-hidden="true"><span data-chart-x></span><span data-chart-x></span><span data-chart-x></span></div></div>
     </div>
     <div class="chart-controls">
       <div class="chart-control" aria-label="Интервал графика"><span>Период</span><div><button class="chart-range is-active" type="button" data-chart-range="live">2 часа</button><button class="chart-range" type="button" data-chart-range="24h">24 часа</button><button class="chart-range" type="button" data-chart-range="7d">7 дней</button><button class="chart-range" type="button" data-chart-range="30d">30 дней</button></div></div>
@@ -70,10 +75,6 @@
     </div>
     <div class="chart-state"><span data-chart-state>Загружено: 2 часа</span><span data-chart-coverage></span><b data-live-samples>{{ dashboard_history|length }} точек</b></div>
     <div class="chart-legend" data-chart-legend aria-live="polite"></div>
-    <div class="chart-layout">
-      <div class="chart-y-axis" aria-hidden="true"><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span></div>
-      <div class="chart-plot"><div class="traffic-chart"><canvas id="traffic-chart" aria-label="График telemetry"></canvas><div class="traffic-chart__empty" data-chart-empty>Накопление данных…</div></div><div class="chart-x-axis" aria-hidden="true"><span data-chart-x></span><span data-chart-x></span><span data-chart-x></span></div></div>
-    </div>
     <dl class="connection-facts">
       <div><dt>WAN-адрес</dt><dd>{{ ns.wan.ipv4|join(', ') if ns.wan and ns.wan.ipv4 else 'не получен' }}</dd></div>
       <div><dt>Интерфейс</dt><dd>{{ ns.wan.device if ns.wan and ns.wan.device else 'WAN' }}</dd></div>
@@ -97,9 +98,15 @@
   <div class="dashboard-stack">
     <section class="dashboard-card dashboard-card--system">
       <header class="dashboard-card__header"><div><span class="eyebrow">Система</span><h2>Ресурсы роутера</h2></div><a href="/devices/{{ device.id }}?section=system">Подробнее</a></header>
-      <div class="resource-gauges">
-        <div class="resource-gauge" style="--value: {{ system_view.memory_percent }}; --gauge: var(--primary);"><span><strong data-live-memory>{{ system_view.memory_percent }}%</strong><small>Память</small></span></div>
-        <div class="resource-gauge resource-gauge--load" style="--value: {{ ([system.get('load', 0)|float * 25, 100]|min)|round }}; --gauge: var(--warning);"><span><strong data-live-load>{{ system.get('load') if system.get('load') is not none else '—' }}</strong><small>Нагрузка за минуту</small></span></div>
+      <div class="resource-lines">
+        <div>Память <strong data-live-memory>{{ system_view.memory_percent }}%</strong></div>
+        <progress max="100" value="{{ system_view.memory_percent }}" aria-label="Занято памяти"></progress>
+        {% if system_view.storage_total %}
+        <div>Накопитель <strong data-storage>{{ system_view.storage_percent }}%</strong></div>
+        <progress max="100" value="{{ system_view.storage_percent }}" aria-label="Занято на накопителе"></progress>
+        {% endif %}
+        <div>Нагрузка за минуту <strong data-live-load>{{ system.get('load') if system.get('load') is not none else '—' }}</strong></div>
+        <div>Время работы <strong>{{ system.get('uptime')|duration if system.get('uptime') is not none else '—' }}</strong></div>
       </div>
       <div class="compact-facts"><span><small>Процессы</small><strong>{{ processes.get('count') or '—' }}</strong></span><span><small>Температура</small><strong>{{ health['items']['temperature'].detail }}</strong></span></div>
     </section>
@@ -124,6 +131,15 @@
 </div>
 
 {% if section == 'overview' %}
+<section class="daily-actions" aria-label="Быстрые действия">
+  <div class="daily-actions__heading"><span class="eyebrow">Ежедневное управление</span><strong>Быстрые действия</strong></div>
+  {% if supports.system_reboot %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview" onsubmit="return confirm('Перезагрузить роутер? Связь пропадёт на несколько минут.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="router.reboot"><input type="hidden" name="confirmed" value="true"><button class="button button--secondary button--small" type="submit">Перезагрузить</button></form>{% endif %}
+  {% if supports.wifi_toggle and quick_wifi.available %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="wifi.set_enabled"><input type="hidden" name="confirmed" value="true"><input type="hidden" name="enabled" value="{{ 'false' if quick_wifi.enabled else 'true' }}"><input type="hidden" name="radio" value="{{ quick_wifi.radio }}"><button class="button button--secondary button--small" type="submit">Wi-Fi: {{ 'выключить' if quick_wifi.enabled else 'включить' }}</button></form>{% endif %}
+  {% if supports.wifi_guest and quick_guest.configured %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="wifi.set_guest"><input type="hidden" name="confirmed" value="true"><input type="hidden" name="enabled" value="{{ 'false' if quick_guest.enabled else 'true' }}"><input type="hidden" name="radio" value="{{ quick_guest.radio }}"><input type="hidden" name="ssid" value="{{ quick_guest.ssid }}"><button class="button button--secondary button--small" type="submit">Гостевая: {{ 'выключить' if quick_guest.enabled else 'включить' }}</button></form>{% else %}<a class="button button--secondary button--small" href="/devices/{{ device.id }}?section=wifi">Настроить гостевую</a>{% endif %}
+  <a class="button button--secondary button--small" href="/devices/{{ device.id }}?section=clients">Заблокировать клиента</a>
+  {% if supports.diagnostics %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="diagnostics.run"><input type="hidden" name="confirmed" value="true">{% for check in ['server','dns','route','wifi','dependencies'] %}<input type="hidden" name="diagnostics_checks" value="{{ check }}">{% endfor %}<button class="button button--small" type="submit">Проверить сеть</button></form>{% endif %}
+  <a class="button button--secondary button--small" href="/devices/{{ device.id }}/diagnostic-report">Скачать отчёт</a>
+</section>
 {{ health_strip }}
 
 <section class="dashboard-shortcuts">

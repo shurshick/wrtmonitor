@@ -89,6 +89,15 @@
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.stroke();
+    if (key === 'rx_bps' && items.every(item => Number.isFinite(item[key]))) {
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      const fill = ctx.createLinearGradient(0, 0, 0, height);
+      fill.addColorStop(0, color + '42');
+      fill.addColorStop(1, color + '04');
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
   };
 
   const renderTrends = () => {
@@ -116,7 +125,28 @@
     });
   };
 
+  let hiddenSeries = null;
+  const tip = document.createElement('div');
+  tip.className = 'chart-tooltip';
+  tip.hidden = true;
+  canvas.after(tip);
+  canvas.onpointermove = canvas.onpointerdown = event => {
+    if (points.length < 2) return;
+    const rect = canvas.getBoundingClientRect();
+    const fraction = (event.clientX - rect.left) / rect.width;
+    const point = points[Math.round(fraction * (points.length - 1))];
+    if (!point) return;
+    tip.hidden = false;
+    tip.style.left = fraction < .5 ? 'auto' : '6px';
+    tip.style.right = fraction < .5 ? '6px' : 'auto';
+    tip.textContent = [formatCoverageTime(point.created_at), ...metricSeries()
+      .filter(item => item.key !== hiddenSeries)
+      .map(item => item.label + ': ' + (point[item.key] == null ? '—' : formatMetric(point[item.key])))].join(' · ');
+  };
+  canvas.onpointerleave = () => { tip.hidden = true; };
+
   const renderChart = () => {
+    tip.hidden = true;
     renderTrends();
     const items = points;
     const rect = canvas.getBoundingClientRect();
@@ -128,9 +158,14 @@
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
     empty.hidden = items.length >= 2;
-    if (items.length < 2) return;
+    if (items.length < 2) {
+      legend.replaceChildren();
+      for (const label of [...xAxis, ...yAxis]) label.textContent = '';
+      return;
+    }
 
-    const series = metricSeries();
+    const allSeries = metricSeries();
+    const series = allSeries.filter(item => item.key !== hiddenSeries);
     const observedMaximum = Math.max(0, ...items.flatMap((point) => series.map((item) => Number(point[item.key]) || 0)));
     const maximum = chartMetric === 'memory' || chartMetric === 'storage' ? 100 : niceMaximum(observedMaximum);
     context.strokeStyle = 'rgba(133, 157, 184, .18)';
@@ -148,8 +183,18 @@
     yAxis.forEach((label, index) => { label.textContent = formatMetric(maximum * (3 - index) / 3, true); });
     const timePoints = [items[0], items[Math.floor(items.length / 2)], items[items.length - 1]];
     xAxis.forEach((label, index) => { label.textContent = formatTime(timePoints[index]?.created_at); });
-    legend.replaceChildren(...series.map((item) => {
-      const row = document.createElement('span');
+    const focus = legend.contains(document.activeElement) && document.activeElement.dataset.series;
+    legend.replaceChildren(...allSeries.map((item) => {
+      const row = document.createElement(allSeries.length > 1 ? 'button' : 'span');
+      if (allSeries.length > 1) {
+        row.type = 'button';
+        row.dataset.series = item.key;
+        row.setAttribute('aria-pressed', String(hiddenSeries !== item.key));
+        row.onclick = () => {
+          hiddenSeries = hiddenSeries === item.key ? null : item.key;
+          renderChart();
+        };
+      }
       const marker = document.createElement('i');
       const value = document.createElement('strong');
       marker.style.setProperty('--series-color', item.color);
@@ -159,6 +204,7 @@
       row.append(value);
       return row;
     }));
+    if (focus) legend.querySelector('[data-series="' + focus + '"]')?.focus({preventScroll:true});
   };
 
   const renderValues = () => {
@@ -174,10 +220,13 @@
     if (coverage) {
       coverage.textContent = `${rangeLabels[loadedRange]} · ${formatCoverageTime(points[0]?.created_at)} — ${formatCoverageTime(last.created_at)}`;
     }
-    const gauge = document.querySelector('.resource-gauge');
-    if (gauge) gauge.style.setProperty('--value', Math.min(100, last.memory_percent || 0));
-    const loadGauge = document.querySelector('.resource-gauge--load');
-    if (loadGauge) loadGauge.style.setProperty('--value', Math.min(100, (last.load_1m || 0) * 25));
+    const memory = document.querySelector('.resource-lines progress');
+    if (memory && last.memory_percent != null) memory.value = last.memory_percent;
+    const storage = document.querySelector('[data-storage]');
+    if (storage && last.storage_percent != null) {
+      storage.textContent = Math.round(last.storage_percent) + '%';
+      storage.parentElement.nextElementSibling.value = last.storage_percent;
+    }
   };
 
   const render = () => { renderValues(); renderChart(); };

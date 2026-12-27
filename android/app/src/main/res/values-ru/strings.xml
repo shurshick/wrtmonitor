@@ -606,7 +606,7 @@
     <string name="telemetry_range_day">24 ч</string>
     <string name="telemetry_range_week">7 д</string>
     <string name="telemetry_range_month">30 д</string>
-    <string name="telemetry_monitor">Монитор телеметрии</string>
+    <string name="telemetry_monitor">Сетевой трафик</string>
     <string name="telemetry_period">Период</string>
     <string name="telemetry_selected_period">История за %1$s</string>
     <string name="telemetry_loading_period">Загрузка периода %1$s…</string>
@@ -785,4 +785,12 @@
     <string name="status_connecting">Подключение</string>
     <string name="status_unknown">Неизвестно</string>
     <string name="status_disabled">Выключено</string>
+    <string name="network_map">Карта сети</string>
+    <string name="map_only_online">Только в сети</string>
+    <string name="map_expand">Развернуть все</string>
+    <string name="map_fold">Свернуть все</string>
+    <string name="map_snapshot">Нет свежих данных. Показаны последние известные подключения.</string>
+    <string name="map_signal">%1$d дБм</string>
+    <string name="map_clear">Очистить поиск</string>
+    <string name="map_graph_hint">Выбрать точку на графике</string>
 </resources>

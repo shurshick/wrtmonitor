@@ -4,6 +4,8 @@
 
 ## Web и сервер
 
+Значки WebUI: [Lucide, условия лицензии и авторство](../backend/app/static/lucide-LICENSE.txt).
+
 | Компонент | Лицензия или условия |
 | --- | --- |
 | xterm.js | [MIT, копия в репозитории](../backend/app/static/vendor/xterm/LICENSE) · [оригинал](https://github.com/xtermjs/xterm.js/blob/master/LICENSE) |

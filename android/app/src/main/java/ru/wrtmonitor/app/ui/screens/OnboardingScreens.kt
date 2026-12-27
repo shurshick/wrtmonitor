@@ -24,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -50,7 +52,7 @@ fun ServerSetupScreen(
 ) {
     var serverUrl by remember { mutableStateOf("") }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
+        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).verticalScroll(rememberScrollState()).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
         verticalArrangement = Arrangement.Center,
     ) {
         OnboardingHeader()
@@ -61,7 +63,7 @@ fun ServerSetupScreen(
             SecondaryActionButton(
                 label = stringResource(R.string.scan_pairing_qr),
                 onClick = onScanQr,
-                modifier = Modifier.align(Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
             )
             Text(
                 stringResource(R.string.or_enter_server_manually),
@@ -74,7 +76,7 @@ fun ServerSetupScreen(
                 label = stringResource(R.string.save),
                 onClick = { onSave(serverUrl) },
                 enabled = serverUrl.isNotBlank(),
-                modifier = Modifier.align(Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -98,7 +100,7 @@ fun PairingConfirmationScreen(
         "pairing_invalid" to stringResource(R.string.pairing_qr_invalid),
     )
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
+        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).verticalScroll(rememberScrollState()).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
         verticalArrangement = Arrangement.Center,
     ) {
         OnboardingHeader()
@@ -155,7 +157,7 @@ fun AdminLoginScreen(serverUrl: String, onLogin: (WrtMonitorApi.AuthTokens) -> U
     var error by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
+        Modifier.fillMaxSize().safeDrawingPadding().windowInsetsPadding(WindowInsets.ime).verticalScroll(rememberScrollState()).padding(WrtSpacing.lg).widthIn(max = WrtSizes.readingMaxWidth),
         verticalArrangement = Arrangement.Center,
     ) {
         OnboardingHeader()
@@ -167,14 +169,14 @@ fun AdminLoginScreen(serverUrl: String, onLogin: (WrtMonitorApi.AuthTokens) -> U
                 label = stringResource(R.string.login),
                 onClick = { loading = true; scope.launch { when (val result = withContext(Dispatchers.IO) { WrtMonitorApi(serverUrl).login(username, password) }) { is ApiResult.Success -> onLogin(result.data); is ApiResult.Error -> { error = result.message; loading = false } } } },
                 enabled = !loading && username.isNotBlank() && password.isNotBlank(),
-                modifier = Modifier.align(Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
                 loading = loading,
             )
             SecondaryActionButton(
                 label = stringResource(R.string.change_server),
                 onClick = onChangeServer,
                 enabled = !loading,
-                modifier = Modifier.align(Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -187,7 +189,7 @@ private fun OnboardingHeader() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(72.dp))
+        Image(painterResource(R.drawable.wrt_mark), null, Modifier.size(72.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         Text(
             stringResource(R.string.app_tagline),

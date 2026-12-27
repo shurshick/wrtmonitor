@@ -8,6 +8,32 @@ from backend.app.services.telemetry import (
 )
 
 
+def test_traffic_source_change_starts_a_new_baseline():
+    from unittest.mock import Mock
+
+    from backend.app.services.telemetry_history import record_device_telemetry_metric
+
+    db = Mock()
+    previous = None
+    rows = []
+    start = datetime(2026, 12, 27, tzinfo=UTC)
+    for i, count in enumerate([0, 2331747238, 2331748238]):
+        traffic = {"rx_bytes": count, "tx_bytes": count}
+        if i:
+            traffic["source"] = "netdev_no_bridges"
+        row = SimpleNamespace(
+            created_at=start + timedelta(seconds=i * 10), payload={"traffic": traffic}
+        )
+        rows.append(row)
+        db.scalars.return_value.first.return_value = previous
+        previous = record_device_telemetry_metric(db, None, row.payload, row.created_at)
+        expected = 800 if i == 2 else None
+        assert previous.rx_bps == previous.tx_bps == expected
+    points = build_telemetry_history(rows)
+    assert points[1]["rx_bps"] is None
+    assert points[2]["rx_bps"] == 800
+
+
 def test_build_telemetry_history_calculates_rates_and_resources():
     started = datetime(2026, 7, 17, 10, 0, tzinfo=UTC)
     rows = [

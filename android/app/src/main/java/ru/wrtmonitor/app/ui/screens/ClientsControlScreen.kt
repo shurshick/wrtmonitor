@@ -99,6 +99,8 @@ fun ClientsControlScreen(
     accessToken: String,
     device: DeviceDto,
     onSessionExpired: () -> Unit,
+    showMap: Boolean = false,
+    switchView: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val repository = remember(serverUrl, accessToken) { RouterRepository(serverUrl, accessToken) }
@@ -311,9 +313,20 @@ fun ClientsControlScreen(
 
     val selectedClient = selectedClientDetails
         ?: clients.firstOrNull { it.id == selectedClientId }
+    val openClient: (NetworkClientDto) -> Unit = {
+        selectedClientId = it.id
+        selectedClientDetails = it
+        selectedClientTraffic = emptyList()
+        selectedClientActivity = emptyList()
+        view = ClientsView.Details
+    }
+    if (view == ClientsView.List) {
+        NetworkViewSwitch(showMap, switchView)
+    }
     when {
         view == ClientsView.Details && selectedClient != null -> ClientDetails(
             client = selectedClient,
+            fromMap = showMap,
             trafficPoints = selectedClientTraffic,
             activity = selectedClientActivity.ifEmpty { selectedClient.recentActivity },
             profiles = profiles,
@@ -505,6 +518,9 @@ fun ClientsControlScreen(
             },
             onPrepareCommand = { pendingCommand = it },
         )
+        showMap -> NetworkTree(
+            device, clients, telemetry?.isStale != false, loading, refresh, openClient,
+        )
         else -> ClientsList(
             clients = clients,
             search = search,
@@ -514,13 +530,7 @@ fun ClientsControlScreen(
             loading = loading,
             onRefresh = refresh,
             onOpenSettings = { view = ClientsView.Settings },
-            onOpenClient = {
-                selectedClientId = it.id
-                selectedClientDetails = it
-                selectedClientTraffic = emptyList()
-                selectedClientActivity = emptyList()
-                view = ClientsView.Details
-            },
+            onOpenClient = openClient,
         )
     }
     MessageBanner(message, error = messageIsError)

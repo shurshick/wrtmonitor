@@ -92,6 +92,7 @@ import ru.wrtmonitor.app.ui.theme.WrtSpacing
 private enum class Tab {
     Routers,
     Clients,
+    Map,
     Wifi,
     Network,
     More,
@@ -289,6 +290,7 @@ fun WrtMonitorApp() {
 
         val navigateBack: () -> Unit = {
             when {
+                tab == Tab.Map -> tab = Tab.Routers
                 tab == Tab.Settings && selectedDevice != null -> tab = Tab.More
                 tab == Tab.Settings -> tab = Tab.Routers
                 tab in setOf(Tab.Rules, Tab.Vpn, Tab.System, Tab.Hardware, Tab.Management, Tab.Operations) -> tab = Tab.More
@@ -314,7 +316,7 @@ fun WrtMonitorApp() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Image(
-                                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                                    painter = painterResource(R.drawable.wrt_mark),
                                     contentDescription = null,
                                     modifier = Modifier.size(26.dp),
                                 )
@@ -326,7 +328,7 @@ fun WrtMonitorApp() {
                                     selectedDevice = null
                                     tab = Tab.Routers
                                 },
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MaterialTheme.colorScheme.surface,
                                 shape = MaterialTheme.shapes.medium,
                             ) {
                                 Row(
@@ -373,7 +375,7 @@ fun WrtMonitorApp() {
             },
             bottomBar = {
                 if (!useNavigationRail && selectedDevice != null && tab != Tab.Settings) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
                         AppNavigationItem(Tab.Routers, tab, { tab = it }, Icons.Default.Home, R.string.nav_overview)
                         AppNavigationItem(Tab.Clients, tab, { tab = it }, Icons.Default.People, R.string.clients)
                         AppNavigationItem(Tab.Wifi, tab, { tab = it }, Icons.Default.Wifi, R.string.wifi)
@@ -413,22 +415,28 @@ fun WrtMonitorApp() {
                             .fillMaxSize()
                             .widthIn(max = WrtSizes.contentMaxWidth)
                             .padding(WrtSpacing.md)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(key(tab, device?.id) { rememberScrollState() }),
                         verticalArrangement = Arrangement.spacedBy(WrtSpacing.sm),
                     ) {
-                        key(accessToken) { when (tab) {
+                        key(accessToken, tab, device?.id) { when (tab) {
                         Tab.Routers -> DeviceDetailScreen(
                             serverUrl,
                             accessToken,
                             device!!,
                             expireSession,
+                            onOpenMap = { tab = Tab.Map },
                             onOpenClients = { tab = Tab.Clients },
                             onOpenWifi = { tab = Tab.Wifi },
                             onOpenNetwork = { tab = Tab.Network },
                             onOpenSystem = { tab = Tab.System },
                         )
 
-                        Tab.Clients -> DeviceTabRequired(device) { ClientsControlScreen(serverUrl, accessToken, it, expireSession) }
+                        Tab.Clients, Tab.Map -> DeviceTabRequired(device) {
+                            ClientsControlScreen(serverUrl, accessToken, it, expireSession,
+                                showMap = tab == Tab.Map,
+                                switchView = { tab = if (tab == Tab.Map) Tab.Clients else Tab.Map },
+                            )
+                        }
                         Tab.Wifi -> DeviceTabRequired(device) { WifiControlScreen(serverUrl, accessToken, it, expireSession) }
                         Tab.Network -> DeviceTabRequired(device) { NetworkControlScreen(serverUrl, accessToken, it, expireSession, NetworkScreenMode.Internet) }
                         Tab.More -> RouterSectionsScreen(
@@ -509,7 +517,7 @@ private fun RailItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: Int,
 ) {
-    val selected = tab == currentTab || (
+    val selected = tab == currentTab || (tab == Tab.Clients && currentTab == Tab.Map) || (
         tab == Tab.More && currentTab in setOf(Tab.Rules, Tab.Vpn, Tab.System, Tab.Hardware, Tab.Management, Tab.Operations)
     )
     NavigationRailItem(
@@ -528,7 +536,7 @@ private fun RowScope.AppNavigationItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: Int,
 ) {
-    val selected = tab == currentTab || (
+    val selected = tab == currentTab || (tab == Tab.Clients && currentTab == Tab.Map) || (
         tab == Tab.More && currentTab in setOf(Tab.Rules, Tab.Vpn, Tab.System, Tab.Hardware, Tab.Management, Tab.Operations)
     )
     NavigationBarItem(

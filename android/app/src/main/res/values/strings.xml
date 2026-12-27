@@ -606,7 +606,7 @@
     <string name="telemetry_range_day">24 h</string>
     <string name="telemetry_range_week">7 d</string>
     <string name="telemetry_range_month">30 d</string>
-    <string name="telemetry_monitor">Telemetry monitor</string>
+    <string name="telemetry_monitor">Network traffic</string>
     <string name="telemetry_period">Period</string>
     <string name="telemetry_selected_period">History for %1$s</string>
     <string name="telemetry_loading_period">Loading %1$s…</string>
@@ -785,4 +785,12 @@
     <string name="status_connecting">Connecting</string>
     <string name="status_unknown">Unknown</string>
     <string name="status_disabled">Disabled</string>
+    <string name="network_map">Network map</string>
+    <string name="map_only_online">Online only</string>
+    <string name="map_expand">Expand all</string>
+    <string name="map_fold">Collapse all</string>
+    <string name="map_snapshot">No recent data. Showing last known connections.</string>
+    <string name="map_signal">%1$d dBm</string>
+    <string name="map_clear">Clear search</string>
+    <string name="map_graph_hint">Select a chart sample</string>
 </resources>

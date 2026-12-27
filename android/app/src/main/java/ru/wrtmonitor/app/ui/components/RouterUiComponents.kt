@@ -162,7 +162,7 @@ fun RouterPageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             subtitle?.takeIf(String::isNotBlank)?.let {
                 Text(
                     it,
@@ -269,14 +269,13 @@ fun SectionCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
-        tonalElevation = 1.dp,
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            Modifier.padding(WrtSpacing.md),
+            Modifier.padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(WrtSpacing.sm),
         ) {
+            androidx.compose.material3.HorizontalDivider()
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 subtitle?.takeIf(String::isNotBlank)?.let {
@@ -302,7 +301,7 @@ fun ExpandableSettingsCard(
             .animateContentSize(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
     ) {
         Column {
             Row(
@@ -367,9 +366,13 @@ fun ActionRow(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-fun MessageBanner(message: String, error: Boolean = false) {
+fun MessageBanner(message: String, error: Boolean = false, warning: Boolean = false) {
     if (message.isBlank()) return
-    val color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+    val color = when {
+        error -> MaterialTheme.colorScheme.error
+        warning -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.secondary
+    }
     Surface(
         Modifier.fillMaxWidth(),
         color = color.copy(alpha = 0.10f),
@@ -381,7 +384,7 @@ fun MessageBanner(message: String, error: Boolean = false) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (error) Icons.Default.ErrorOutline else Icons.Default.CheckCircle, null, Modifier.size(18.dp))
+            Icon(if (error || warning) Icons.Default.ErrorOutline else Icons.Default.CheckCircle, null, Modifier.size(18.dp))
             Text(message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
         }
     }
@@ -390,7 +393,7 @@ fun MessageBanner(message: String, error: Boolean = false) {
 @Composable
 fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.primary) {
     Surface(
-        modifier.height(104.dp),
+        modifier.height(96.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
     ) {
