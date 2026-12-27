@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Checkbox logic
     function updateBatchActionsVisibility() {
         const checkedCount = document.querySelectorAll('.device-select:checked').length;
-        batchActions.style.display = checkedCount > 0 ? 'block' : 'none';
+        batchActions.hidden = checkedCount === 0;
         selectAll.checked = checkedCount === deviceSelects.length && deviceSelects.length > 0;
     }
 
@@ -55,80 +55,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Create Group
     document.getElementById('btn-create-group')?.addEventListener('click', () => {
-        new bootstrap.Modal(document.getElementById('createGroupModal')).show();
+        document.getElementById('createGroupModal').showModal();
+    });
+    document.querySelectorAll('#createGroupModal [data-bs-dismiss]').forEach(button => {
+        button.onclick = () => document.getElementById('createGroupModal').close();
     });
 
-    document.getElementById('submit-create-group')?.addEventListener('click', async () => {
-        const form = document.getElementById('create-group-form');
-        const data = {
-            name: form.name.value,
-            description: form.description.value
-        };
-        
-        try {
-            const res = await fetch('/api/v1/fleet/groups', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(data)
-            });
-            
-            if (res.ok) {
-                location.reload();
-            } else {
-                const err = await res.json();
-                alert('Error creating group: ' + (err.detail || 'Unknown'));
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    });
-    
-    // Batch commands
-    document.querySelectorAll('.batch-cmd').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            if (currentGroupId === 'all' || currentGroupId === 'ungrouped') {
-                alert('Commands must be sent to a specific group, or we need to assign selected devices to a group first.');
-                // For simplicity, let's just use the /api/v1/devices/{id}/commands loop for ungrouped devices
-                const selected = Array.from(document.querySelectorAll('.device-select:checked')).map(cb => cb.value);
-                if (confirm(`Send ${btn.dataset.cmd} to ${selected.length} devices?`)) {
-                    for (const id of selected) {
-                        fetch(`/api/v1/devices/${id}/commands`, {
-                            method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({command_type: btn.dataset.cmd, payload: {}, confirmed: true})
-                        });
-                    }
-                    alert('Commands queued.');
-                    deviceSelects.forEach(cb => cb.checked = false);
-                    updateBatchActionsVisibility();
-                }
-                return;
-            }
-            
-            const cmd = btn.dataset.cmd;
-            if (confirm(`Send ${cmd} to group?`)) {
+    const token = document.querySelector('#create-group-form [name=csrf_token]').value;
+    document.querySelectorAll('.batch-cmd').forEach(button => {
+        button.onclick = async () => {
+            const selected = [...deviceSelects].filter(box => box.checked);
+            if (!selected.length || !confirm(button.textContent + '? Выбрано роутеров: ' + selected.length)) return;
+            const errors = [];
+            batchActions.querySelectorAll('button').forEach(b => b.disabled = true);
+            for (const box of selected) {
                 try {
-                    const res = await fetch(`/api/v1/fleet/groups/${currentGroupId}/commands`, {
+                    const response = await fetch('/devices/' + box.value + '/web-command', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({
-                            command_type: cmd,
-                            payload: {},
-                            confirmed: true
+                        headers: {Accept: 'application/json'},
+                        body: new URLSearchParams({
+                            csrf_token: token, command_type: button.dataset.cmd, confirmed: 'true'
                         })
                     });
-                    if (res.ok) {
-                        alert('Group command dispatched successfully.');
-                        deviceSelects.forEach(cb => cb.checked = false);
-                        updateBatchActionsVisibility();
-                    } else {
-                        const err = await res.json();
-                        alert('Error dispatching: ' + err.detail);
-                    }
-                } catch (e) {
-                    console.error(e);
+                    const result = await response.json();
+                    if (!response.ok || !result.command_id) throw new Error(result.detail || 'Команда не принята');
+                    box.checked = false;
+                } catch (error) {
+                    errors.push(box.getAttribute('aria-label') + ': ' + error.message);
                 }
             }
-        });
+            batchActions.querySelectorAll('button').forEach(b => b.disabled = false);
+            updateBatchActionsVisibility();
+            alert(['В очереди: ' + (selected.length - errors.length), ...errors].join('\n'));
+        };
     });
 });

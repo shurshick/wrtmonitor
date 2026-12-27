@@ -33,11 +33,11 @@ WrtMonitor — независимый проект, не связанный с O
 
 ## Текущая версия
 
-`1.0.1` - исправление отображения обновлений после первого публичного выпуска. [Файлы релиза](https://github.com/shurshick/wrtmonitor/releases/tag/v1.0.1), [исправление и проверки](docs/agent-update-status-1.0.1.md), [границы публичного выпуска](docs/public-release-readiness.md). Версионированные базы обновляются миграциями без пересоздания; границы совместимости и порядок восстановления описаны в [правилах обновления](docs/database-upgrades.md).
+[WrtMonitor 1.1.0](https://github.com/shurshick/wrtmonitor/releases/tag/v1.1.0) обновляет WebUI и включает исправления 1.0.2. На главной показаны состояние сети и трафик. В меню появились карта подключений и мониторинг. [Обзор изменений](docs/webui-1.1.md) · [История версий](CHANGELOG.md).
 
-В `1.0.1` Web и Android больше не называют старую версию обновлением и не показывают штатную блокировку отката как аварию. Защита от downgrade и проверки подписей сохранены. Чистая установка не требуется.
+Для воспроизводимой установки укажите `ghcr.io/shurshick/wrtmonitor:1.1.0`. Канал `latest` обновляется отдельно после проверок. Переустановка версионированной базы не нужна. [Обновление и восстановление](docs/database-upgrades.md).
 
-[Предварительный выпуск 1.0.2](https://github.com/shurshick/wrtmonitor/releases/tag/v1.0.2) исправляет очередь команд, проверку DHCP, обновление пакетов и переподключение Android. Для установки этого выпуска используется образ `ghcr.io/shurshick/wrtmonitor:1.0.2`.
+Для 1.1.0 владелец [разрешил выпуск без физического E2E](certification/stable-readiness-v1.1.0.json). Скриншоты и браузерные тесты используют тестового агента, а не физический роутер.
 
 Основа публичного выпуска `1.0.0`:
 
@@ -83,7 +83,7 @@ WrtMonitor — независимый проект, не связанный с O
 
 ### Web Control Center
 
-Актуальный WebUI на тестовом роутере браузерного прогона CI.
+Две темы, адаптивное меню и данные тестового роутера. [Описание разделов](docs/webui-1.1.md).
 
 [![Обзор состояния роутера в WrtMonitor](docs/images/web-overview.png)](docs/images/web-overview.png)
 
@@ -92,6 +92,14 @@ WrtMonitor — независимый проект, не связанный с O
 | Клиенты | Интернет и интерфейсы |
 |---|---|
 | [![Клиенты домашней сети](docs/images/web-home-network.png)](docs/images/web-home-network.png) | [![Интернет и интерфейсы](docs/images/web-internet.png)](docs/images/web-internet.png) |
+
+| Карта сети | Мониторинг |
+|---|---|
+| [![Карта подключений](docs/images/web-map.png)](docs/images/web-map.png) | [![Графики](docs/images/web-monitor.png)](docs/images/web-monitor.png) |
+| **VPN** | **Сетевые правила** |
+| [![VPN](docs/images/web-vpn.png)](docs/images/web-vpn.png) | [![Правила](docs/images/web-rules.png)](docs/images/web-rules.png) |
+| **Wi-Fi** | **Обслуживание** |
+| [![Wi-Fi](docs/images/web-wifi.png)](docs/images/web-wifi.png) | [![Обслуживание](docs/images/web-management.png)](docs/images/web-management.png) |
 
 ### Web-терминал OpenWrt
 
@@ -186,7 +194,7 @@ OpenWrt-агент можно установить:
 - [Жизненный цикл команд](docs/command-lifecycle.md)
 - [Проверка на реальном роутере](docs/real-router-testing.md)
 - [Android](docs/android.md)
-- [Web Control Center](docs/web-redesign-0.55.0.md)
+- [WebUI 1.1](docs/webui-1.1.md)
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 

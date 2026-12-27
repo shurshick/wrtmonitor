@@ -1,0 +1,10 @@
+{
+  "release_version": "1.1.0",
+  "approved_by": "project_owner",
+  "decision": "release",
+  "exception": "physical_e2e_not_run",
+  "approval": "Да, разрешаю исключение для 1.1.0",
+  "source_fingerprint_sha256": "108d118acab433566075d3578abb081068fb3ec6a84efcffba80be156f52517e",
+  "agent_fingerprint": "d7d8243b6b6f59ae1ca2a4319b2bd03a5ee3d3c213c27da01ec00eb6406584ed",
+  "hardware_reports": []
+}

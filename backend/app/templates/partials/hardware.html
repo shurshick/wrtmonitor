@@ -18,6 +18,7 @@
 <div class="workspace-grid section">
   <section class="card workspace-card">
     <div class="card__heading"><div><p class="eyebrow">Наблюдение агента</p><h2>Аппаратная идентичность</h2></div></div>
+    {% include "partials/equipment.html" %}
     <dl class="friendly-list">
       <dt>Модель Device Tree</dt><dd>{{ hardware_view.get('model') or 'не передана' }}</dd>
       <dt>Board name</dt><dd>{{ hardware_view.get('board_name') or 'не передан' }}</dd>

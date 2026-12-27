@@ -67,6 +67,14 @@ def verify_stable(version: str) -> str:
     ):
         raise ValueError("Missing or stale stable release decision")
     reports = decision.get("hardware_reports")
+    if (
+        version == "1.1.0"
+        and reports == []
+        and decision.get("exception") == "physical_e2e_not_run"
+        and decision.get("approval")
+        and decision.get("agent_fingerprint") == agent_fingerprint(root)
+    ):
+        return "NOTICE: 1.1.0 physical E2E NOT RUN; owner approved this release only"
     if not isinstance(reports, list) or not reports:
         raise ValueError("Stable release requires a full physical hardware E2E")
     for reference in reports:

@@ -1,0 +1,8 @@
+{% set board_id = (hardware_view.board_name or device.model or '')|lower %}
+<div class="equipment">
+  {% if board_id in ['netis,nx31', 'netis nx31'] %}
+  <img src="/static/nx31.png" alt="Netis NX31">
+  {% else %}
+  <svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#{{ 'hardware' if 'x86' in board_id or 'virtualbox' in board_id else 'router' }}"></use></svg>
+  {% endif %}
+</div>
