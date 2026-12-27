@@ -9,11 +9,17 @@
   </div>
   <div class="toolbar__actions"><a class="button button--secondary" href="/account">Сервер{% if notifications_count %} · {{ notifications_count }}{% endif %}</a><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button--secondary" type="submit">Выйти</button></form></div>
 </div>
+<section class="router-summary">
+  <div>Роутеры<strong>{{ devices|length }}</strong></div>
+  <div>В сети<strong>{{ devices|selectattr('status','equalto','online')|list|length }}</strong></div>
+  <a href="/events">События</a>
+  <a href="/fleet">Группы роутеров</a>
+</section>
 <div class="router-list">
   {% for device in devices %}
   <article class="router-card">
     <a class="router-card__main" href="/devices/{{ device.id }}">
-      <span class="router-card__icon">R</span>
+      <span class="router-card__icon"><svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#router"></use></svg></span>
       <span class="router-card__identity">
         <strong>{{ device.name or device.hostname or 'Роутер' }}</strong>
         <small>{{ device.model or 'OpenWrt-устройство' }}</small>

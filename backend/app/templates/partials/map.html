@@ -1,0 +1,32 @@
+{% set connected = clients|selectattr('online')|list %}
+<section class="topology card">
+  <div class="topology-map">
+    <h2>Карта сети</h2>
+    <p>Интернет · {{ health['items']['wan'].label }}</p>
+    <a href="?section=hardware" class="map-root">
+      {% include "partials/equipment.html" %}
+      <strong>{{ device.name or device.hostname or 'OpenWrt' }}</strong>
+      <small>{{ device.status|status_label }} · {{ latest }}</small>
+    </a>
+    <div class="map-branches">
+    {% for label, members in connected|groupby('link_group') %}
+      <button type="button" class="button--secondary" data-group="{{ label }}" aria-pressed="false">{{ label }} <b>{{ members|length }}</b></button>
+    {% endfor %}
+    </div>
+  </div>
+  <div class="map-directory">
+    <h3>Устройства · <span data-count>{{ connected|length }}</span></h3>
+    <input type="search" aria-label="Поиск по имени, IP или MAC" placeholder="Имя, IP или MAC" data-map-search>
+    <button type="button" class="button--ghost" data-reset>Сбросить</button>
+    <div class="map-list">
+    {% for client in connected %}
+      <details data-link="{{ client.link_group }}">
+        <summary>{{ client.display_name or client.hostname or client.mac }}<small>{{ client.current_ipv4 or client.ip_address or 'Нет IP' }} · {{ client.link_group }}</small></summary>
+        <p>{{ client.mac }} · {{ client.interface or 'Нет интерфейса' }}</p>
+        <a href="?section=clients#client-{{ client.mac|replace(':','') }}">Параметры клиента</a>
+      </details>
+    {% endfor %}
+    <p data-no-clients {% if connected %}hidden{% endif %}>Нет подходящих устройств</p>
+    </div>
+  </div>
+</section>

@@ -8,6 +8,8 @@ def check_agent_updates(
     page, base_url, device_id, device_token, artifacts: Path, username, password
 ):
     artifacts.mkdir(parents=True, exist_ok=True)
+    version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
+    major, minor, patch = version.split(".")
     cases = [
         (
             "older",
@@ -42,7 +44,7 @@ def check_agent_updates(
         ),
         (
             "newer-agent",
-            "1.1.0",
+            f"{major}.{minor}.{int(patch) + 1}",
             "1.0.1",
             "skipped",
             "downgrade blocked",

@@ -17,11 +17,28 @@
   <details class="settings-panel card">
     <summary><span><strong>Межсетевой экран</strong><small>{{ network.firewall_rules|length }} правил · выберите правило для изменения</small></span><span>Управлять</span></summary>
     <div class="settings-panel__body">
+      <div class="rule-tools">
+        <input type="search" data-rule-search aria-label="Поиск правил" placeholder="Название, зона или порт">
+        <select data-rule-filter aria-label="Действие">
+          <option value="">Все действия</option>
+          {% for target in network.firewall_rules|map(attribute='target')|select|unique %}
+          <option value="{{ target }}">{{ {'ACCEPT':'Разрешить','DROP':'Отбросить','REJECT':'Отклонить'}.get(target|upper, target) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rule-fields rule-heading"><span>Название</span><span>Откуда</span><span>Куда</span><span>Протокол / порт</span><span>Действие</span></div>
+      <p data-rule-empty hidden>Подходящих правил нет.</p>
       <div class="managed-records">
         {% for rule in network.firewall_rules %}
         {% set rule_protocol = 'tcpudp' if rule.protocol in ['tcp udp','udp tcp'] else (rule.protocol or 'all') %}
-        <details class="managed-record">
-          <summary><span><strong>{{ rule.name }}</strong><small>{{ rule.src or 'любая зона' }} → {{ rule.dest or 'роутер' }} · {{ rule.protocol or 'все протоколы' }}{% if rule.dest_port %}:{{ rule.dest_port }}{% endif %}</small></span><span class="policy-chip policy-chip--{{ rule.target|lower }}">{{ rule.target }}</span></summary>
+        <details class="managed-record" data-target="{{ rule.target }}">
+          <summary class="rule-fields">
+            <strong>{{ rule.name }}</strong>
+            <span>{{ rule.src or 'любая зона' }}</span>
+            <span>{{ rule.dest or 'роутер' }}</span>
+            <span>{{ rule.protocol or 'все протоколы' }}{% if rule.dest_port %}:{{ rule.dest_port }}{% endif %}</span>
+            <span class="policy-chip policy-chip--{{ rule.target|lower }}">{{ {'ACCEPT':'Разрешить','DROP':'Отбросить','REJECT':'Отклонить'}.get(rule.target|upper, rule.target) }}</span>
+          </summary>
           <div class="managed-record__body">
             <form class="compact-form" method="post" action="/devices/{{ device.id }}/web-command?section=rules">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="firewall.set_rule"><input type="hidden" name="confirmed" value="true"><input type="hidden" name="uci_section" value="{{ rule.section or '' }}">

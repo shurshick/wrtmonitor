@@ -797,8 +797,22 @@ def run() -> None:
             assert page.locator(".event-item").count() >= 1
             assert page.get_by_text("Правила уведомлений", exact=True).count() == 1
             assert page.get_by_text("Автоматизация", exact=True).count() == 1
+            assert_page(page, "/fleet", f"{name}-fleet.png")
+            page.locator("#btn-create-group").click()
+            page.locator("#create-group-form [name=name]").fill(f"Test {name}")
+            page.locator("#submit-create-group").click()
+            group = page.locator("#group-list a").filter(has_text=f"Test {name}")
+            expect(group).to_be_visible()
+            page.locator(".device-select").first.check()
+            page.locator("#assign-group select").select_option(
+                group.get_attribute("data-group-id")
+            )
+            page.locator("#btn-assign-group").click()
+            expect(page.locator(".device-row").first).to_contain_text(f"Test {name}")
             for section in (
                 "overview",
+                "map",
+                "monitor",
                 "internet",
                 "clients",
                 "wifi",
@@ -814,6 +828,17 @@ def run() -> None:
                     f"/devices/{device_id}?section={section}",
                     f"{name}-{section}.png",
                 )
+                assert (
+                    page.locator("[data-section]").get_attribute("data-section")
+                    == section
+                )
+                if section == "map":
+                    page.locator("[data-map-search]").fill("not-a-client")
+                    expect(page.locator("[data-no-clients]")).to_be_visible()
+                    page.locator("[data-reset]").click()
+                    expect(page.locator("[data-link]").first).to_be_visible()
+                if section == "monitor":
+                    expect(page.locator("[data-trend]")).to_have_count(2)
                 if section == "overview":
                     selector = page.locator("[data-router-selector-toggle]")
                     selector.click()
@@ -1027,15 +1052,20 @@ def run() -> None:
                         full_page=False,
                     )
                 if section == "rules":
+                    page.locator("[data-rule-search]").fill("no-such-rule")
+                    expect(page.locator("[data-rule-empty]")).to_be_visible()
+                    page.locator("[data-rule-search]").clear()
                     for panel_title in ("Межсетевой экран", "Зоны и транзит"):
+                        page.locator(".view-switch button").filter(
+                            has_text=panel_title
+                        ).click()
                         panel = (
                             page.locator("details.settings-panel")
                             .filter(has_text=panel_title)
                             .first
                         )
                         assert panel.count() == 1
-                        assert panel.get_attribute("open") is None
-                        panel.locator(":scope > summary").click()
+                        expect(panel).to_be_visible()
                         assert panel.get_attribute("open") is not None
                     assert (
                         page.locator(
@@ -1056,23 +1086,19 @@ def run() -> None:
                         panel.locator(":scope > summary").click()
                         assert panel.get_attribute("open") is not None
                 if section == "management":
-                    if name == "desktop":
-                        compact_cards = [
+                    tabs = page.locator(".view-switch button")
+                    tabs.filter(has_text="Диагностика").click()
+                    for title in (
+                        "Журналы и процессы",
+                        "Автоматизация",
+                        "Диагностический архив",
+                    ):
+                        expect(
                             page.locator(".maintenance-card")
                             .filter(has_text=title)
-                            .first.bounding_box()
-                            for title in (
-                                "Журналы и процессы",
-                                "Автоматизация",
-                                "Диагностический архив",
-                            )
-                        ]
-                        assert all(box is not None for box in compact_cards)
-                        assert (
-                            max(box["y"] for box in compact_cards)
-                            - min(box["y"] for box in compact_cards)
-                            < 30
-                        )
+                            .first
+                        ).to_be_visible()
+                    tabs.filter(has_text="Службы").click()
                     services = page.locator(".service-list-scroll")
                     assert services.count() == 1
                     assert (
@@ -1087,6 +1113,7 @@ def run() -> None:
                         "node => node.scrollHeight > node.clientHeight"
                     )
                     assert page.get_by_text("Обновить каталог", exact=True).count() == 1
+                    tabs.filter(has_text="Обновления").click()
                     updates = page.locator("details.package-updates")
                     assert updates.count() == 1
                     assert updates.get_attribute("open") is None

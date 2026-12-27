@@ -40,9 +40,10 @@
     if (chartMetric === 'temperature') return [{ label: 'Температура', key: 'temperature_celsius', color: '#f2ae4a' }];
     if (chartMetric === 'storage') return [{ label: 'Накопитель', key: 'storage_percent', color: '#6ea8ff' }];
     if (chartMetric === 'clients') return [{ label: 'Клиенты', key: 'client_count', color: '#42d3e8' }];
+    const light = document.documentElement.dataset.theme === 'light';
     return [
-      { label: 'Приём', key: 'rx_bps', color: '#42d3e8' },
-      { label: 'Передача', key: 'tx_bps', color: '#63df9b' },
+      { label: 'Приём', key: 'rx_bps', color: light ? '#1166cf' : '#69adff' },
+      { label: 'Передача', key: 'tx_bps', color: light ? '#00867c' : '#4ad7bf' },
     ];
   };
 
@@ -70,21 +71,53 @@
     return date.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   };
 
-  const drawLine = (items, key, color, width, height, maximum) => {
-    context.beginPath();
+  const drawLine = (items, key, color, width, height, maximum, ctx = context) => {
+    ctx.beginPath();
+    let connected = false;
     items.forEach((point, index) => {
+      if (point[key] == null || !Number.isFinite(Number(point[key]))) {
+        connected = false;
+        return;
+      }
       const x = (index / Math.max(1, items.length - 1)) * width;
-      const y = height - ((Number(point[key]) || 0) / maximum) * height;
-      if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      const y = height - (Number(point[key]) / maximum) * height;
+      if (connected) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      connected = true;
     });
-    context.strokeStyle = color;
-    context.lineWidth = 2;
-    context.lineJoin = 'round';
-    context.lineCap = 'round';
-    context.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  };
+
+  const renderTrends = () => {
+    document.querySelectorAll('[data-trend]').forEach(plot => {
+      const key = plot.dataset.trend;
+      const values = points.map(p => p[key]).filter(Number.isFinite);
+      const latest = points.at(-1)?.[key];
+      plot.parentElement.querySelector('[data-value]').textContent =
+        Number.isFinite(latest) ? Math.round(latest * 10) / 10 + ' ' + plot.dataset.unit : 'Нет данных';
+      const period = plot.parentElement.querySelector('[data-period]');
+      const width = plot.clientWidth;
+      const height = plot.clientHeight;
+      const scale = window.devicePixelRatio || 1;
+      plot.width = width * scale;
+      plot.height = height * scale;
+      if (values.length < 2) {
+        period.textContent = 'Недостаточно измерений';
+        return;
+      }
+      const ctx = plot.getContext('2d');
+      ctx.scale(scale, scale);
+      const maximum = key === 'memory_percent' ? 100 : Math.max(1, ...values) * 1.15;
+      drawLine(points, key, getComputedStyle(plot).color, width, height, maximum, ctx);
+      period.textContent = formatTime(points[0].created_at) + ' – ' + formatTime(points.at(-1).created_at);
+    });
   };
 
   const renderChart = () => {
+    renderTrends();
     const items = points;
     const rect = canvas.getBoundingClientRect();
     const ratio = Math.max(1, window.devicePixelRatio || 1);
@@ -121,7 +154,8 @@
       const value = document.createElement('strong');
       marker.style.setProperty('--series-color', item.color);
       row.append(marker, `${item.label}: `);
-      value.textContent = formatMetric(items[items.length - 1]?.[item.key] || 0);
+      const last = items[items.length - 1]?.[item.key];
+      value.textContent = last == null ? 'Нет данных' : formatMetric(last);
       row.append(value);
       return row;
     }));
@@ -217,6 +251,7 @@
   monitor.dataset.loadedRange = loadedRange;
   if (state) state.textContent = `Загружено: ${rangeLabels[loadedRange]}`;
   new ResizeObserver(renderChart).observe(canvas);
+  new MutationObserver(renderChart).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   render();
   window.setTimeout(poll, 30000);
 })();

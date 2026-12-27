@@ -6,6 +6,7 @@
   <a class="button button--secondary" href="/devices">К роутерам</a>
 </div>
 
+<div class="account-intro">
 <section class="section"><div class="section-heading section-heading--compact"><h2>Уведомления</h2></div>
   <div class="operations-list">
   {% for item in notifications %}<a class="operations-item operations-item--{{ item.severity }}" href="/devices/{{ item.device_id }}"><span class="status status--{{ 'offline' if item.severity == 'critical' else 'warning' }}">{{ item.severity }}</span><div><strong>{{ item.title }}</strong><small>{{ item.message }}</small></div></a>
@@ -39,6 +40,7 @@
   {% else %}<div class="empty-state card"><h3>QR ещё не создавался</h3><p>После создания откройте сканер на экране подключения Android-приложения.</p></div>{% endif %}
 </section>
 
+</div>
 <div class="settings-grid section">
   <section class="card maintenance-card"><div class="maintenance-card__heading"><div><span class="eyebrow">Диагностика</span><h2>Архив сервера</h2></div></div><p class="muted">Версия, состояние очереди, свежесть агентов и уведомления. Секреты и пароли не включаются.</p><a class="button" href="/account/diagnostics">Скачать ZIP</a></section>
   <section class="card maintenance-card"><div class="maintenance-card__heading"><div><span class="eyebrow">Public Beta</span><h2>Обратная связь</h2></div></div><p class="muted">Опишите ошибку или неудобный сценарий. Пароли, ключи и конфигурация роутеров не прикладываются.</p>

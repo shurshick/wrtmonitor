@@ -54,8 +54,25 @@ def build_client_context(
         for item in dhcp_config.get("static_leases") or []
         if isinstance(item, dict) and "." in str(item.get("ip") or "")
     }
+    observations = {
+        str(item.get("mac") or "").lower(): item
+        for item in telemetry_clients.get("items", [])
+    }
     for client in clients:
         mac_key = str(client.get("mac") or "").lower()
+        observed = observations.get(mac_key, {})
+        band = str(observed.get("band") or "").lower()
+        if observed.get("connection_type") == "wifi":
+            client["link_group"] = {
+                "2g": "Wi-Fi 2,4 ГГц",
+                "2.4g": "Wi-Fi 2,4 ГГц",
+                "5g": "Wi-Fi 5 ГГц",
+                "6g": "Wi-Fi 6 ГГц",
+            }.get(band, "Wi-Fi")
+        elif observed.get("connection_type") == "ethernet":
+            client["link_group"] = "Ethernet"
+        else:
+            client["link_group"] = "Не определено"
         registry_address = str(client.get("ip_address") or "")
         client["current_ipv4"] = (
             lease_ipv4_by_mac.get(mac_key)

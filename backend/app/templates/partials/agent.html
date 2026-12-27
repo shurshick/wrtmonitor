@@ -2,7 +2,7 @@
 <div class="maintenance-status">
   <div>
     <span class="maintenance-status__label">Состояние агента</span>
-    <strong>{{ agent.get('status') or 'нет данных' }}</strong>
+    <strong>{{ {'running':'Работает','stopped':'Остановлен','error':'Ошибка'}.get(agent.get('status'), agent.get('status') or 'нет данных') }}</strong>
   </div>
   <div>
     <span class="maintenance-status__label">Установлено</span>
@@ -34,7 +34,7 @@
 {% endif %}
 
 <div class="maintenance-grid">
-  <section class="card maintenance-card">
+  <section class="card maintenance-card" data-maintenance="agent">
     <div class="maintenance-card__heading"><div><span class="eyebrow">Версия</span><h2>Обновление агента</h2></div><span class="status status--{{ 'success' if agent.get('auto_update_enabled') else 'offline' }}">{{ 'автоматически' if agent.get('auto_update_enabled') else 'вручную' }}</span></div>
     <dl class="maintenance-list">
       <dt>Доступное обновление</dt><dd>{{ update.get('available_version') or ('Нет' if update.get('state') in ['current', 'source_older'] else 'Не проверено') }}</dd>
@@ -52,7 +52,7 @@
     </div>
   </section>
 
-  <section class="card maintenance-card">
+  <section class="card maintenance-card" data-maintenance="agent">
     <div class="maintenance-card__heading"><div><span class="eyebrow">Периодичность</span><h2>Обмен данными</h2></div></div>
     <p class="muted">Один интервал используется для отправки telemetry и получения команд. Минимум 5 секунд.</p>
     {% if supports.agent_set_interval %}
@@ -64,7 +64,7 @@
     {% else %}<p class="notice">Обновите агент, чтобы управлять интервалом.</p>{% endif %}
   </section>
 
-  <section class="card maintenance-card">
+  <section class="card maintenance-card" data-maintenance="logs">
     <div class="maintenance-card__heading"><div><span class="eyebrow">Проверка связи</span><h2>Диагностика</h2></div><span class="risk-badge risk-badge--readonly">только чтение</span></div>
     <p class="muted">Проверяет сервер, DNS, маршрут, Wi-Fi и зависимости агента без изменения конфигурации.</p>
     {% if supports.diagnostics %}

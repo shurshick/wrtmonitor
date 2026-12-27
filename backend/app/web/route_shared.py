@@ -122,6 +122,8 @@ BACKUP_DIRECTORY = Path("/backups")
 
 DEVICE_SECTIONS = {
     "overview",
+    "map",
+    "monitor",
     "internet",
     "clients",
     "wifi",

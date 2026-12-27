@@ -28,6 +28,33 @@ def test_explicit_exception_is_not_reported_as_certification(exception):
     assert "soak NOT RUN" in gate.verify("0.55.3")
 
 
+@pytest.mark.parametrize("version", ["1.1.0", "1.1.1"])
+def test_one_time_physical_exception(exception, version, monkeypatch):
+    from scripts import runtime_validation_report
+
+    monkeypatch.setattr(
+        runtime_validation_report, "runtime_fingerprint", lambda root: "agent"
+    )
+
+    path, data = exception
+    (path.parent.parent / "LICENSE").touch()
+    data.update(
+        release_version=version,
+        decision="release",
+        exception="physical_e2e_not_run",
+        agent_fingerprint="agent",
+        hardware_reports=[],
+    )
+    decision = path.parent / f"stable-readiness-v{version}.json"
+    decision.write_text(json.dumps(data), encoding="utf-8")
+    if version == "1.1.0":
+        assert "NOT RUN" in gate.verify(version)
+        data["agent_fingerprint"] = "stale"
+        decision.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="physical"):
+        gate.verify(version)
+
+
 @pytest.mark.parametrize(
     "field",
     [

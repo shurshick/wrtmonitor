@@ -1,22 +1,48 @@
 {% set ns = namespace(wan=None) %}
 {% for item in interfaces %}{% if item.interface == 'wan' %}{% set ns.wan = item %}{% endif %}{% endfor %}
 
-<div class="health-bar {{ 'is-online' if health.overall == 'ok' else 'is-warning' }}">
-  <div class="health-bar__state"><span class="health-bar__dot"></span><div><strong>{{ 'Сеть работает нормально' if health.overall == 'ok' else 'Роутер требует внимания' }}</strong><small>{{ device.model or 'OpenWrt-устройство' }} · время работы {{ system.get('uptime')|duration if system.get('uptime') is not none else 'нет данных' }}</small></div></div>
-  <div class="health-bar__updated"><span>Последняя telemetry</span><strong data-live-updated>{{ age ~ ' сек назад' if age is not none else 'нет данных' }}</strong></div>
-</div>
-
+{% set summary = 'Нет связи с роутером' if device.status != 'online' else ('Проверьте сеть' if health.overall != 'ok' else ('Сеть в порядке' if health['items']['dns'].state == 'ok' and health['items']['wan'].state == 'ok' else 'Роутер на связи')) %}
+{% set health_strip %}
 <section class="health-summary" aria-label="Состояние роутера">
   {% for key, label in [('wan', 'Интернет'), ('dns', 'DNS'), ('wifi', 'Wi-Fi'), ('agent', 'Агент'), ('temperature', 'Температура'), ('memory', 'Память'), ('storage', 'Накопитель')] %}
   {% set item = health['items'][key] %}
   <div class="health-summary__item is-{{ item.state }}"><span>{{ label }}</span><strong>{{ item.label }}</strong><small>{{ item.detail }}</small></div>
   {% endfor %}
 </section>
+{% endset %}
+{% if section == 'overview' %}
+<section class="network-intro">
+  <div>
+    <span class="status status--{{ device.status|lower }}">{{ device.status|status_label }}</span>
+    <h2>{{ summary }}</h2>
+    <p>WAN: {{ health['items']['wan'].label }} · DNS: {{ health['items']['dns'].label }}</p>
+    <a class="button" href="?section=map">Карта сети</a>
+    <a class="button button--secondary" href="?section=monitor">Мониторинг</a>
+  </div>
+  {% include "partials/equipment.html" %}
+  <div class="intro-facts">
+    <h3>{{ device.model or device.name or 'OpenWrt' }}</h3>
+    <p>Время работы: {{ system.get('uptime')|duration if system.get('uptime') is not none else 'нет данных' }}</p>
+    <div>Температура <b>{{ health['items']['temperature'].detail }}</b></div>
+    <div>Память <b>{{ system_view.memory_percent }}%</b></div>
+    <div>В сети <b>{{ online_client_count }}</b></div>
+  </div>
+</section>
+{% else %}<h2>Мониторинг</h2>{% endif %}
+<div class="health-bar {{ 'is-online' if health.overall == 'ok' else 'is-warning' }}">
+  <div class="health-bar__state"><span class="health-bar__dot"></span><div><strong>{{ summary }}</strong><small>{{ device.model or 'OpenWrt-устройство' }} · время работы {{ system.get('uptime')|duration if system.get('uptime') is not none else 'нет данных' }}</small></div></div>
+  <div class="health-bar__updated"><span>Последние данные</span><strong data-live-updated>{{ age ~ ' сек назад' if age is not none else 'нет данных' }}</strong></div>
+</div>
 
+{% if section == 'monitor' %}
+{{ health_strip }}
+
+{% endif %}
 {% if telemetry_alerts %}<div class="dashboard-alerts" aria-label="Предупреждения">
   {% for alert in telemetry_alerts %}<div class="notice notice--{{ 'danger' if alert.level == 'critical' else 'warning' }}"><strong>{{ alert.message }}</strong></div>{% endfor %}
 </div>{% endif %}
 
+{% if section == 'overview' %}
 <section class="daily-actions" aria-label="Быстрые действия">
   <div class="daily-actions__heading"><span class="eyebrow">Ежедневное управление</span><strong>Быстрые действия</strong></div>
   {% if supports.system_reboot %}<form method="post" action="/devices/{{ device.id }}/web-command?section=overview" onsubmit="return confirm('Перезагрузить роутер? Связь пропадёт на несколько минут.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="command_type" value="router.reboot"><input type="hidden" name="confirmed" value="true"><button class="button button--secondary button--small" type="submit">Перезагрузить</button></form>{% endif %}
@@ -27,10 +53,11 @@
   <a class="button button--secondary button--small" href="/devices/{{ device.id }}/diagnostic-report">Скачать отчёт</a>
 </section>
 
+{% endif %}
 <div class="dashboard-grid">
   <section class="dashboard-card dashboard-card--traffic" data-live-monitor data-endpoint="/devices/{{ device.id }}/live">
     <header class="dashboard-card__header">
-      <div><span class="eyebrow">Мониторинг</span><h2>Телеметрия роутера</h2></div>
+      <div><span class="eyebrow">Мониторинг</span><h2>Трафик WAN</h2></div>
       <span class="status status--{{ 'online' if ns.wan and ns.wan.up else 'offline' }}">{{ 'Подключено' if ns.wan and ns.wan.up else 'Нет связи' }}</span>
     </header>
     <div class="live-rates">
@@ -56,12 +83,23 @@
     <a class="dashboard-card__link" href="/devices/{{ device.id }}?section=internet">Настроить подключение <span>&rarr;</span></a>
   </section>
 
+  {% if section == 'monitor' %}
+  <div class="metric-pair">
+    {% for key, label, unit in [('temperature_celsius','Температура','°C'),('memory_percent','Память','%')] %}
+    <section class="dashboard-card">
+      <header class="dashboard-card__header"><h3>{{ label }}</h3><strong data-value></strong></header>
+      <canvas data-trend="{{ key }}" data-unit="{{ unit }}" aria-label="{{ label }}"></canvas>
+      <small data-period></small>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
   <div class="dashboard-stack">
     <section class="dashboard-card dashboard-card--system">
       <header class="dashboard-card__header"><div><span class="eyebrow">Система</span><h2>Ресурсы роутера</h2></div><a href="/devices/{{ device.id }}?section=system">Подробнее</a></header>
       <div class="resource-gauges">
         <div class="resource-gauge" style="--value: {{ system_view.memory_percent }}; --gauge: var(--primary);"><span><strong data-live-memory>{{ system_view.memory_percent }}%</strong><small>Память</small></span></div>
-        <div class="resource-gauge resource-gauge--load" style="--value: {{ ([system.get('load', 0)|float * 25, 100]|min)|round }}; --gauge: var(--warning);"><span><strong data-live-load>{{ system.get('load') or '—' }}</strong><small>Load 1m</small></span></div>
+        <div class="resource-gauge resource-gauge--load" style="--value: {{ ([system.get('load', 0)|float * 25, 100]|min)|round }}; --gauge: var(--warning);"><span><strong data-live-load>{{ system.get('load') if system.get('load') is not none else '—' }}</strong><small>Нагрузка за минуту</small></span></div>
       </div>
       <div class="compact-facts"><span><small>Процессы</small><strong>{{ processes.get('count') or '—' }}</strong></span><span><small>Температура</small><strong>{{ health['items']['temperature'].detail }}</strong></span></div>
     </section>
@@ -74,11 +112,19 @@
 
     <a class="dashboard-card dashboard-card--wifi" href="/devices/{{ device.id }}?section=wifi">
       <header class="dashboard-card__header"><div><span class="eyebrow">Беспроводная сеть</span><h2>Wi‑Fi</h2></div><span class="radio-count">{{ radios|length }} мод.</span></header>
-      {% if radios %}{% set radio = radios[0] %}<strong>{{ radio.band or radio.name or 'Wi‑Fi' }}{% if radio.channel %} · канал {{ radio.channel }}{% endif %}</strong><p>{{ wifi.station_count }} {{ 'клиент' if wifi.station_count == 1 else 'клиентов' }} в эфире{% if radio.interfaces %} · {{ radio.interfaces|map(attribute='ssid')|select|join(', ') }}{% endif %}</p>{% else %}<strong>Радиомодуль не обнаружен</strong><p>Управление Wi‑Fi недоступно.</p>{% endif %}
+      {% if radios %}
+        {% for radio in radios %}
+        <div class="radio-line"><strong>{{ radio.interfaces|map(attribute='ssid')|select|join(', ') or radio.name or 'Wi-Fi' }}</strong><small>{{ radio.band or 'Диапазон неизвестен' }}{% if radio.channel %} · канал {{ radio.channel }}{% endif %}</small></div>
+        {% endfor %}
+        <p>Подключено по Wi-Fi: {{ wifi.station_count }}</p>
+      {% else %}<strong>Радиомодуль не обнаружен</strong><p>Управление Wi‑Fi недоступно.</p>{% endif %}
       <span class="dashboard-card__link">Управление сетями <span>&rarr;</span></span>
     </a>
   </div>
 </div>
+
+{% if section == 'overview' %}
+{{ health_strip }}
 
 <section class="dashboard-shortcuts">
   <a href="/devices/{{ device.id }}?section=rules"><span class="shortcut-icon shortcut-icon--shield">FW</span><span><strong>Сетевые правила</strong><small>{{ network.firewall_rules|length }} правил · {{ network.routes|length }} маршрутов</small></span><b>&rarr;</b></a>
@@ -86,6 +132,7 @@
   <a href="/devices/{{ device.id }}?section=management"><span class="shortcut-icon shortcut-icon--agent">AG</span><span><strong>Обслуживание</strong><small>Агент {{ agent.get('version') or 'не определён' }}</small></span><b>&rarr;</b></a>
 </section>
 
+{% endif %}
 <section class="recent-events">
   <div class="section-heading section-heading--compact"><div><span class="eyebrow">Что происходило</span><h2>Последние события</h2></div><a href="/events">Весь журнал</a></div>
   <div class="recent-events__list">
