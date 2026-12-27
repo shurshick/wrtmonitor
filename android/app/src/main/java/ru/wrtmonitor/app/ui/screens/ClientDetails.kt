@@ -86,6 +86,7 @@ import java.util.Locale
 @Composable
 internal fun ClientDetails(
     client: NetworkClientDto,
+    fromMap: Boolean,
     trafficPoints: List<ClientTrafficPointDto>,
     activity: List<ClientActivityDto>,
     profiles: List<ClientProfileDto>,
@@ -174,7 +175,7 @@ internal fun ClientDetails(
         profileId = null
     }
 
-    ClientBackRow(onBack, stringResource(R.string.back_to_clients))
+    ClientBackRow(onBack, stringResource(if (fromMap) R.string.network_map else R.string.back_to_clients))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(56.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),

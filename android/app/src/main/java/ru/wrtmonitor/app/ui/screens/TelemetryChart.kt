@@ -1,7 +1,13 @@
 package ru.wrtmonitor.app.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,20 +126,7 @@ internal fun TrafficMonitorCard(
             stringResource(R.string.telemetry_selected_period, selectedRangeLabel)
         },
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile(
-                stringResource(R.string.receive_rate),
-                latest?.rxBps?.let(::formatTrafficRate) ?: stringResource(R.string.no_data),
-                Modifier.weight(1f),
-                MaterialTheme.colorScheme.primary,
-            )
-            MetricTile(
-                stringResource(R.string.transmit_rate),
-                latest?.txBps?.let(::formatTrafficRate) ?: stringResource(R.string.no_data),
-                Modifier.weight(1f),
-                MaterialTheme.colorScheme.secondary,
-            )
-        }
+        TelemetryChart(points, chartMetric, loadedRange ?: historyRange)
         Text(
             stringResource(R.string.telemetry_period),
             style = MaterialTheme.typography.labelMedium,
@@ -176,7 +169,6 @@ internal fun TrafficMonitorCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TelemetrySegmentedControl(metricOptions, chartMetric, { chartMetric = it }, columns = 2)
-        TelemetryChart(points, chartMetric, loadedRange ?: historyRange)
         Text(
             stringResource(R.string.telemetry_points, points.size),
             style = MaterialTheme.typography.labelSmall,
@@ -203,10 +195,7 @@ internal fun TelemetrySegmentedControl(
                         shape = RoundedCornerShape(6.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f),
                         contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        border = BorderStroke(
-                            1.dp,
-                            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        ),
+
                     ) {
                         Text(
                             label,
@@ -214,7 +203,6 @@ internal fun TelemetrySegmentedControl(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
                         )
                     }
                 }
@@ -288,32 +276,41 @@ internal fun TelemetryChart(
             ),
         )
     }
-    val observedMaximum = series.flatMap { it.values }.filter(Double::isFinite).maxOrNull() ?: 0.0
+    var hidden by rememberSaveable(metric) { mutableStateOf<Int?>(null) }
+    var sample by remember(points, range, metric) { mutableStateOf<Int?>(null) }
+    val visible = series.filterIndexed { index, _ -> index != hidden }
+    val hint = stringResource(R.string.map_graph_hint)
+    val observedMaximum = visible.flatMap { it.values }.filter(Double::isFinite).maxOrNull() ?: 0.0
     val axisMaximum = if (metric == "memory" || metric == "storage") 100.0 else niceTelemetryAxisMaximum(observedMaximum)
     val axisTicks = (3 downTo 0).map { axisMaximum * it / 3.0 }
     Box(
         Modifier
             .fillMaxWidth()
-            .height(238.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f), RoundedCornerShape(6.dp)),
+            .height(246.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (points.size < 2) {
+        if (points.size < 2 || series.none { it.values.any(Double::isFinite) }) {
             Text(stringResource(R.string.collecting_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    series.forEach { item ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).background(item.color, CircleShape))
-                            Text(
-                                "${item.label}: ${item.values.lastOrNull()?.takeIf(Double::isFinite)?.let { formatTelemetryAxisValue(it, metric) } ?: stringResource(R.string.no_data)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    series.forEachIndexed { index, item ->
+                        val active = hidden != index
+                        val value = item.values[sample ?: points.lastIndex]
+                        val modifier = if (series.size == 1) Modifier else Modifier.toggleable(active) {
+                            hidden = if (active && hidden == null) index else null
+                        }
+                        Column(Modifier.weight(1f).then(modifier).padding(vertical = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(8.dp).background(if (active) item.color else grid, CircleShape))
+                                Text(item.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(if (value.isFinite()) formatTelemetryAxisValue(value, metric) else stringResource(R.string.no_data),
+                                style = MaterialTheme.typography.titleSmall, color = if (active) item.color else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
+                sample?.let { Text(formatChartTimestamp(points[it].createdAt), style = MaterialTheme.typography.labelMedium) }
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     Column(
                         Modifier.width(56.dp).fillMaxHeight().padding(end = 6.dp),
@@ -329,7 +326,14 @@ internal fun TelemetryChart(
                             )
                         }
                     }
-                    Canvas(Modifier.fillMaxHeight().weight(1f)) {
+                    Canvas(Modifier.fillMaxHeight().weight(1f)
+                        .semantics { contentDescription = hint }
+                        .pointerInput(points, metric) {
+                            detectTapGestures { tap ->
+                                val next = (tap.x / size.width * points.lastIndex).roundToInt().coerceIn(points.indices)
+                                sample = next.takeUnless { it == sample }
+                            }
+                        }) {
                         repeat(4) { row ->
                             val y = size.height * row / 3f
                             drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
@@ -338,7 +342,7 @@ internal fun TelemetryChart(
                             val x = size.width * column / 2f
                             drawLine(grid, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
                         }
-                        series.forEach { item ->
+                        visible.forEach { item ->
                             val path = Path()
                             var drawing = false
                             item.values.forEachIndexed { index, value ->
@@ -351,7 +355,23 @@ internal fun TelemetryChart(
                                 if (!drawing) path.moveTo(x, y) else path.lineTo(x, y)
                                 drawing = true
                             }
-                            drawPath(path, item.color, style = Stroke(3f, cap = StrokeCap.Round))
+                            if (metric == "traffic" && item.color == primary && item.values.all(Double::isFinite)) {
+                                val area = Path().apply {
+                                    addPath(path)
+                                    lineTo(size.width, size.height)
+                                    lineTo(0f, size.height)
+                                    close()
+                                }
+                                drawPath(area, Brush.verticalGradient(listOf(primary.copy(alpha = .22f), primary.copy(alpha = .015f))))
+                            }
+                            drawPath(path, item.color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                            sample?.let { index ->
+                                val x = size.width * index / points.lastIndex
+                                drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                                val value = item.values[index]
+                                if (value.isFinite()) drawCircle(item.color, 4.dp.toPx(),
+                                    Offset(x, size.height * (1f - (value / axisMaximum).toFloat())))
+                            }
                         }
                     }
                 }

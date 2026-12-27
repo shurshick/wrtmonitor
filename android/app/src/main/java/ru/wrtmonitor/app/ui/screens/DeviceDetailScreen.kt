@@ -62,7 +62,7 @@ import ru.wrtmonitor.app.ui.components.DestinationRow
 import ru.wrtmonitor.app.ui.components.ActionRow
 import ru.wrtmonitor.app.ui.components.ExpandableSettingsCard
 import ru.wrtmonitor.app.ui.components.MessageBanner
-import ru.wrtmonitor.app.ui.components.MetricTile
+import androidx.compose.material3.LinearProgressIndicator
 import ru.wrtmonitor.app.ui.components.PrimaryActionButton
 import ru.wrtmonitor.app.ui.components.RouterPageHeader
 import ru.wrtmonitor.app.ui.components.SecondaryActionButton
@@ -72,7 +72,6 @@ import ru.wrtmonitor.app.ui.components.WrtEmptyState
 import ru.wrtmonitor.app.ui.components.WrtErrorState
 import ru.wrtmonitor.app.ui.components.WrtLoadingState
 import ru.wrtmonitor.app.ui.components.WrtStatusBadge
-import ru.wrtmonitor.app.ui.components.WrtRouterStatusPanel
 import ru.wrtmonitor.app.ui.theme.WrtStatus
 import ru.wrtmonitor.app.ui.components.SwitchSettingRow
 import ru.wrtmonitor.app.ui.components.TonalActionButton
@@ -92,6 +91,7 @@ fun DeviceDetailScreen(
     accessToken: String,
     device: DeviceDto,
     onSessionExpired: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenClients: () -> Unit,
     onOpenWifi: () -> Unit,
     onOpenNetwork: () -> Unit,
@@ -138,6 +138,7 @@ fun DeviceDetailScreen(
                 state.quickActionMessage,
                 state.quickActionError,
                 viewModel::runQuickCommand,
+                onOpenMap,
                 onOpenClients,
                 onOpenWifi,
                 onOpenNetwork,
@@ -163,6 +164,7 @@ private fun RouterOverview(
     quickActionMessage: String?,
     quickActionError: Boolean,
     onQuickCommand: (String, JsonObject, String) -> Unit,
+    onOpenMap: () -> Unit,
     onOpenClients: () -> Unit,
     onOpenWifi: () -> Unit,
     onOpenNetwork: () -> Unit,
@@ -182,7 +184,7 @@ private fun RouterOverview(
     val wanUp = wan?.optBoolean("up", false) == true
     val wanAddress = wan?.optJsonArray("ipv4")?.optString(0).orEmpty().ifBlank { stringResource(R.string.no_ip_address) }
     val clients = telemetry.clients ?: payload?.optJsonObject("clients")
-    val clientCount = clients?.optInt("online_count", clients.optInt("count", 0)) ?: 0
+    val clientCount = clients?.optInt("online_count", -1)?.takeIf { it >= 0 }
     val wifi = telemetry.wifi ?: payload?.optJsonObject("wifi")
     val radios = wifi?.optJsonArray("radios")
     val firstRadio = radios?.optJsonObject(0)
@@ -225,12 +227,18 @@ private fun RouterOverview(
     } else stringResource(R.string.no_data)
 
     val healthy = device.status == "online" && !telemetry.isStale
-    WrtRouterStatusPanel(
-        title = if (healthy) stringResource(R.string.router_healthy) else stringResource(R.string.router_attention),
-        subtitle = device.model,
-        detail = stringResource(R.string.last_contact_value, formatTimestamp(telemetry.createdAt) ?: stringResource(R.string.no_data)),
-        statusText = if (healthy) stringResource(R.string.online) else stringResource(R.string.offline),
-        status = if (healthy) WrtStatus.Online else WrtStatus.Offline,
+    NetworkPath(device, healthy, wan?.takeUnless { it.isNull("up") }?.optBoolean("up"), clientCount, onOpenNetwork, onOpenMap, onOpenClients)
+    Text(
+        stringResource(R.string.last_contact_value, formatTimestamp(telemetry.createdAt) ?: stringResource(R.string.no_data)),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TrafficMonitorCard(
+        history,
+        historyRange,
+        onHistoryRangeChange,
+        historyLoading,
+        historyError,
+        loadedHistoryRange,
     )
     telemetry.health?.let { health ->
         val labels = listOf(
@@ -242,7 +250,7 @@ private fun RouterOverview(
             "memory" to stringResource(R.string.health_memory),
             "storage" to stringResource(R.string.health_storage),
         )
-        SectionCard(title = stringResource(R.string.router_health)) {
+        ru.wrtmonitor.app.ui.components.ExpandableSettingsCard(title = stringResource(R.string.router_health), initiallyExpanded = !healthy || health.items.values.any { it.state in setOf("critical", "warning", "error") }) {
             labels.forEach { (key, title) ->
                 health.items[key]?.let { item ->
                     Row(
@@ -327,23 +335,15 @@ private fun RouterOverview(
         confirmButton = { TextButton(onClick = { confirmReboot = false; onQuickCommand("router.reboot", JsonObject(), rebootQueuedMessage) }) { Text(stringResource(R.string.reboot)) } },
         dismissButton = { TextButton(onClick = { confirmReboot = false }) { Text(stringResource(R.string.cancel)) } },
     )
-    TrafficMonitorCard(
-        history,
-        historyRange,
-        onHistoryRangeChange,
-        historyLoading,
-        historyError,
-        loadedHistoryRange,
-    )
     SectionCard(title = stringResource(R.string.live_resources)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile(stringResource(R.string.uptime), formatDuration(uptime), Modifier.weight(1f))
-            MetricTile(stringResource(R.string.system_load), loadDisplay, Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricTile(stringResource(R.string.memory_used), "${memoryPercent.toInt()}%", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
-            MetricTile(stringResource(R.string.clients_online), clientCount.toString(), Modifier.weight(1f), MaterialTheme.colorScheme.secondary)
-        }
+        val storage = payload?.optJsonObject("storage")
+        val total = storage?.optLong("total_kb") ?: 0L
+        val used = storage?.optLong("used_kb", -1) ?: -1L
+        ResourceBar(stringResource(R.string.memory_used), memoryPercent.takeIf { totalMb > 0 && memory?.isNull("available_kb") == false }, MaterialTheme.colorScheme.primary)
+        ResourceBar(stringResource(R.string.storage), if (total > 0 && used >= 0) used * 100.0 / total else null, MaterialTheme.colorScheme.secondary)
+        InfoRow(stringResource(R.string.uptime), formatDuration(uptime))
+        InfoRow(stringResource(R.string.system_load), loadDisplay)
+        InfoRow(stringResource(R.string.clients_online), clientCount?.toString(), stringResource(R.string.no_data))
     }
     SectionCard(title = stringResource(R.string.router_sections)) {
         DestinationRow(
@@ -357,7 +357,7 @@ private fun RouterOverview(
         DestinationRow(
             Icons.Default.People,
             stringResource(R.string.home_network),
-            clientCount.toString(),
+            clientCount?.toString() ?: stringResource(R.string.no_data),
             stringResource(R.string.connected_devices),
             MaterialTheme.colorScheme.secondary,
             onOpenClients,
@@ -407,6 +407,18 @@ private fun RouterOverview(
             }
         }
     }
+}
+
+@Composable
+private fun ResourceBar(title: String, percent: Double?, color: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(title, style = MaterialTheme.typography.bodyMedium)
+        Text(percent?.let { "${it.toInt()}%" } ?: stringResource(R.string.no_data))
+    }
+    if (percent != null) LinearProgressIndicator(
+        progress = { (percent / 100).toFloat().coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth(), color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 @Composable

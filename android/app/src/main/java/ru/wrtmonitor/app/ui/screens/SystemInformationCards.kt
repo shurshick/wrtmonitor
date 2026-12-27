@@ -25,7 +25,7 @@ internal fun RouterInformationCard(
         InfoRow(stringResource(R.string.processor), hardware.cpuLabel() ?: hardware?.cpu?.observedModel, stringResource(R.string.no_data))
         InfoRow(stringResource(R.string.architecture), hardware?.cpu?.architecture ?: hardware?.catalog?.cpuArchitecture, stringResource(R.string.no_data))
         InfoRow(stringResource(R.string.cpu_frequency), cpuFrequencyLabel(hardware), stringResource(R.string.unsupported_data))
-        InfoRow(stringResource(R.string.kernel), system?.optString("kernel"), stringResource(R.string.no_data))
+        InfoRow(stringResource(R.string.kernel), system?.optString("kernel")?.takeUnless { it == "null" }, stringResource(R.string.no_data))
         InfoRow(stringResource(R.string.connections), connections, stringResource(R.string.no_data))
     }
 }

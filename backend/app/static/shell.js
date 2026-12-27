@@ -128,10 +128,14 @@
   dirtyBar.innerHTML = '<span><strong>Есть несохранённые изменения</strong><small>Проверьте их перед применением.</small></span><div><button class="button button--secondary" type="button" data-dirty-reset>Сбросить</button><button type="button" data-dirty-submit>Проверить и применить</button></div>';
   body.append(dirtyBar);
   document.querySelectorAll('form[action*="/web-command"]').forEach((form) => {
-    form.addEventListener("change", () => {
+    const markDirty = () => {
+      if (dirtyForm === form && !dirtyBar.hidden) return;
       dirtyForm = form;
+      form.after(dirtyBar);
       dirtyBar.hidden = false;
-    });
+    };
+    form.addEventListener("input", markDirty);
+    form.addEventListener("change", markDirty);
     form.addEventListener("submit", () => { dirtyBar.hidden = true; });
   });
   dirtyBar.querySelector("[data-dirty-reset]").addEventListener("click", () => {

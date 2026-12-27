@@ -3,6 +3,6 @@
   {% if board_id in ['netis,nx31', 'netis nx31'] %}
   <img src="/static/nx31.png" alt="Netis NX31">
   {% else %}
-  <svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#{{ 'hardware' if 'x86' in board_id or 'virtualbox' in board_id else 'router' }}"></use></svg>
+  <svg aria-hidden="true" viewBox="0 0 110 86"><defs><linearGradient id="top" x2="0.8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dce6f3"/></linearGradient></defs><path d="M9 34L29 16H80L101 34V62Q101 69 94 69H16Q9 69 9 62Z" fill="url(#top)" stroke="#b6c4d6"/><rect x="9" y="33" width="92" height="36" rx="6" fill="#edf2f9" stroke="#b0bfd0"/><rect x="14" y="38" width="82" height="25" rx="4" fill="#33465d"/><path d="M23 45h14v11H23zM41 45h14v11H41z" fill="#112034" stroke="#a9bace"/><path d="M25 47h10m8 0h10" stroke="#f4c778" stroke-dasharray="1.4 1"/><circle cx="85" cy="51" r="3" fill="#48eca9"/><path d="M62 47h10M62 51h10M62 55h10" stroke="#859bb0" stroke-width="1.4"/></svg>
   {% endif %}
 </div>

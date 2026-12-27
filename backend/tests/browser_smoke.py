@@ -833,6 +833,15 @@ def run() -> None:
                     == section
                 )
                 if section == "map":
+                    leaf = page.locator("[data-link]").first
+                    expect(leaf).to_have_attribute("aria-pressed", "true")
+                    page.locator("[data-fold]").click()
+                    expect(leaf).to_be_hidden()
+                    mac = leaf.get_attribute("data-mac")
+                    page.locator("[data-map-search]").fill(mac.replace(":", ""))
+                    expect(leaf).to_be_visible()
+                    leaf.click()
+                    expect(page.locator(".network-map .details")).to_contain_text(mac)
                     page.locator("[data-map-search]").fill("not-a-client")
                     expect(page.locator("[data-no-clients]")).to_be_visible()
                     page.locator("[data-reset]").click()
@@ -867,6 +876,12 @@ def run() -> None:
                     )
                     page.locator("[data-theme-toggle]").click()
                     assert "61.0 °C" in page.locator(".compact-facts").inner_text()
+                    series = page.locator('[data-series="rx_bps"]')
+                    series.click()
+                    expect(series).to_have_attribute("aria-pressed", "false")
+                    series.click()
+                    page.locator("#traffic-chart").hover()
+                    expect(page.locator(".chart-tooltip")).to_be_visible()
                     page.locator('[data-chart-range="24h"]').click()
                     page.locator(
                         '[data-live-monitor][data-loaded-range="24h"]'

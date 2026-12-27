@@ -1,2 +1,3 @@
 {% extends "base.html" %}
-{% block content %}<h1>{{ title }}</h1><p>{{ message }}</p>{% if link %}<p><a href="{{ link }}">Продолжить</a></p>{% endif %}{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block content %}<section class="card card--form"><h1>{{ title }}</h1><p>{{ message }}</p>{% if link %}<p><a href="{{ link }}">Продолжить</a></p>{% endif %}</section>{% endblock %}

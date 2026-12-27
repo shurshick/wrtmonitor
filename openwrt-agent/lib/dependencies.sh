@@ -5,8 +5,6 @@ jsonfilter|jsonfilter
 uci|uci
 ubus|ubus
 ip|ip-full
-iw|iw
-iwinfo|iwinfo
 sha256sum|coreutils-sha256sum
 base64|coreutils-base64
 openssl|openssl-util
@@ -19,6 +17,9 @@ tc|tc-full
 script|script-utils
 stty|coreutils-stty
 EOF
+    if wifi_hardware_available; then
+        printf '%s\n' 'iw|iw' 'iwinfo|iwinfo'
+    fi
 }
 
 has_ca_bundle() {

@@ -22,14 +22,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF58D3ED),
-    onPrimary = Color(0xFF003641),
-    primaryContainer = Color(0xFF004E5D),
-    onPrimaryContainer = Color(0xFF9EEBFA),
-    secondary = Color(0xFF75DDA0),
+    primary = Color(0xFF71AFFF),
+    onPrimary = Color(0xFF062B55),
+    primaryContainer = Color(0xFF193655),
+    onPrimaryContainer = Color(0xFFBADEFF),
+    secondary = Color(0xFF49D7B3),
     onSecondary = Color(0xFF05391F),
-    secondaryContainer = Color(0xFF18512F),
-    onSecondaryContainer = Color(0xFF99F6BC),
+    secondaryContainer = Color(0xFF164137),
+    onSecondaryContainer = Color(0xFF9AEADB),
     tertiary = Color(0xFFFFCB6B),
     onTertiary = Color(0xFF432C00),
     tertiaryContainer = Color(0xFF604100),
@@ -38,29 +38,29 @@ private val DarkColors = darkColorScheme(
     onError = Color(0xFF680018),
     errorContainer = Color(0xFF920026),
     onErrorContainer = Color(0xFFFFDADC),
-    background = Color(0xFF090E14),
-    onBackground = Color(0xFFE5EAF1),
-    surface = Color(0xFF0F151D),
-    onSurface = Color(0xFFE5EAF1),
-    surfaceVariant = Color(0xFF19232F),
-    onSurfaceVariant = Color(0xFFB9C7D5),
+    background = Color(0xFF101317),
+    onBackground = Color(0xFFEDF2F7),
+    surface = Color(0xFF101317),
+    onSurface = Color(0xFFEDF2F7),
+    surfaceVariant = Color(0xFF20262D),
+    onSurfaceVariant = Color(0xFFADBCCB),
     surfaceContainerLowest = Color(0xFF070B10),
-    surfaceContainerLow = Color(0xFF0D141C),
-    surfaceContainer = Color(0xFF121A23),
-    surfaceContainerHigh = Color(0xFF19232E),
-    surfaceContainerHighest = Color(0xFF22303D),
+    surfaceContainerLow = Color(0xFF15191E),
+    surfaceContainer = Color(0xFF191E24),
+    surfaceContainerHigh = Color(0xFF1D232B),
+    surfaceContainerHighest = Color(0xFF262D36),
     outline = Color(0xFF82929F),
-    outlineVariant = Color(0xFF344552),
+    outlineVariant = Color(0xFF303945),
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF00677B),
+    primary = Color(0xFF1063D4),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFA7EDFA),
-    onPrimaryContainer = Color(0xFF004E5D),
-    secondary = Color(0xFF25663E),
+    primaryContainer = Color(0xFFE6F0FF),
+    onPrimaryContainer = Color(0xFF193655),
+    secondary = Color(0xFF007B6B),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFA9F2C4),
+    secondaryContainer = Color(0xFFDCF6EF),
     onSecondaryContainer = Color(0xFF0A4E2A),
     tertiary = Color(0xFF775A00),
     onTertiary = Color.White,
@@ -70,19 +70,19 @@ private val LightColors = lightColorScheme(
     onError = Color.White,
     errorContainer = Color(0xFFFFDADC),
     onErrorContainer = Color(0xFF930025),
-    background = Color(0xFFF5F7FA),
-    onBackground = Color(0xFF172027),
-    surface = Color(0xFFFAFCFF),
-    onSurface = Color(0xFF172027),
-    surfaceVariant = Color(0xFFE6EEF3),
-    onSurfaceVariant = Color(0xFF43525D),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF172538),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF172538),
+    surfaceVariant = Color(0xFFEEF3FA),
+    onSurfaceVariant = Color(0xFF52657B),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF0F4F7),
-    surfaceContainer = Color(0xFFEAF0F4),
-    surfaceContainerHigh = Color(0xFFE3EBF0),
-    surfaceContainerHighest = Color(0xFFDCE5EA),
+    surfaceContainerLow = Color(0xFFF7F9FC),
+    surfaceContainer = Color(0xFFF3F6FB),
+    surfaceContainerHigh = Color(0xFFF0F4F9),
+    surfaceContainerHighest = Color(0xFFE6EDF6),
     outline = Color(0xFF6F7F8A),
-    outlineVariant = Color(0xFFBECBD3),
+    outlineVariant = Color(0xFFDFE6EF),
 )
 
 private val WrtTypography = Typography(
@@ -115,6 +115,9 @@ fun WrtMonitorTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+                if (darkTheme) 0xFF101317.toInt() else android.graphics.Color.WHITE
+            ))
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !darkTheme
                 isAppearanceLightNavigationBars = !darkTheme

@@ -224,6 +224,7 @@ fun SystemControlScreen(
                 else -> stringResource(R.string.stale_telemetry)
             },
             error = telemetry?.dataState?.kind == "error",
+            warning = true,
         )
     }
     if (mode == SystemScreenMode.System) {

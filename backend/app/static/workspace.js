@@ -22,29 +22,84 @@
 
   const search = page.querySelector('[data-map-search]');
   if (search) {
-    const groups = page.querySelectorAll('[data-group]');
-    let selected = '';
+    const tree = page.querySelector('.tree');
+    const branches = [...tree.querySelectorAll('.branch')];
+    const details = page.querySelector('.details');
+    const online = page.querySelector('[data-online]');
+    const fold = page.querySelector('[data-fold]');
+    const compact = matchMedia('(max-width: 900px)');
+    let selected;
+
+    function select(button) {
+      selected?.setAttribute('aria-pressed', 'false');
+      selected?.closest('.branch').classList.remove('chosen');
+      selected = button;
+      details.hidden = !button;
+      if (!button) return;
+      button.setAttribute('aria-pressed', 'true');
+      button.closest('.branch').classList.add('chosen');
+      details.classList.toggle('offline', button.parentElement.classList.contains('offline'));
+      details.replaceChildren(button.nextElementSibling.content.cloneNode(true));
+      (compact.matches ? button.parentElement : tree).after(details);
+    }
+    function syncFold() {
+      const open = branches.some(branch => !branch.hidden && branch.open);
+      fold.textContent = open ? 'Свернуть все' : 'Развернуть все';
+      if (selected && !selected.closest('.branch').open) select(null);
+    }
     function filter() {
       const query = search.value.trim().toLowerCase();
-      let count = 0;
-      for (const row of page.querySelectorAll('[data-link]')) {
-        row.hidden = (selected && row.dataset.link !== selected) ||
-          !row.textContent.toLowerCase().includes(query);
-        if (!row.hidden) count++;
+      const mac = query.replace(/[:-]/g, '');
+      let count = 0, visible = 0;
+      for (const branch of branches) {
+        let total = 0, active = 0;
+        for (const button of branch.querySelectorAll('[data-link]')) {
+          const leaf = button.parentElement;
+          const connected = !leaf.classList.contains('offline');
+          const matches = button.textContent.toLowerCase().includes(query) ||
+            button.dataset.mac.toLowerCase().replace(/[:-]/g, '').includes(mac);
+          leaf.hidden = !matches || (online.checked && !connected);
+          if (!leaf.hidden) {
+            total++;
+            if (connected) active++;
+          }
+        }
+        branch.hidden = !total;
+        if (!total) continue;
+        visible++;
+        branch.querySelector('[data-total]').textContent = active + ' из ' + total + ' в сети';
+        if (query) branch.open = true;
+        count += total;
       }
+      tree.hidden = !count;
+      tree.style.setProperty('--branches', Math.min(4, visible));
+      tree.classList.toggle('wrapped', visible > 4);
+      tree.classList.toggle('single', visible === 1);
+      fold.disabled = !count;
       page.querySelector('[data-count]').textContent = count;
       page.querySelector('[data-no-clients]').hidden = count > 0;
-      for (const button of groups) button.setAttribute('aria-pressed', String(button.dataset.group === selected));
+      if (!selected || selected.parentElement.hidden) select(tree.querySelector('.branch[open]:not([hidden]) .leaf:not([hidden]) button'));
+      syncFold();
     }
-    for (const button of groups) button.onclick = () => {
-      selected = selected === button.dataset.group ? '' : button.dataset.group;
-      filter();
+    tree.addEventListener('click', event => {
+      const button = event.target.closest('[data-link]');
+      if (button) select(button);
+    });
+    compact.onchange = () => select(selected);
+    for (const branch of branches) branch.ontoggle = syncFold;
+    fold.onclick = () => {
+      const open = !branches.some(branch => !branch.hidden && branch.open);
+      for (const branch of branches) branch.open = open;
+      syncFold();
     };
-    search.oninput = filter;
+    search.oninput = online.onchange = filter;
     page.querySelector('[data-reset]').onclick = () => {
-      selected = search.value = '';
+      search.value = '';
+      online.checked = false;
+      for (const branch of branches) branch.open = true;
       filter();
     };
+    filter();
   }
   if (page.dataset.section === 'clients') {
     const record = document.getElementById(location.hash.slice(1));

@@ -33,11 +33,11 @@ WrtMonitor — независимый проект, не связанный с O
 
 ## Текущая версия
 
-[WrtMonitor 1.1.0](https://github.com/shurshick/wrtmonitor/releases/tag/v1.1.0) обновляет WebUI и включает исправления 1.0.2. На главной показаны состояние сети и трафик. В меню появились карта подключений и мониторинг. [Обзор изменений](docs/webui-1.1.md) · [История версий](CHANGELOG.md).
+[WrtMonitor 1.2.0](https://github.com/shurshick/wrtmonitor/releases/tag/v1.2.0) объединяет WebUI и Android: на обзоре видны приём и передача трафика, на карте сети можно раскрыть группы устройств. [Обзор изменений](docs/interfaces-1.2.md) · [История версий](CHANGELOG.md).
 
-Для воспроизводимой установки укажите `ghcr.io/shurshick/wrtmonitor:1.1.0`. Канал `latest` обновляется отдельно после проверок. Переустановка версионированной базы не нужна. [Обновление и восстановление](docs/database-upgrades.md).
+Для воспроизводимой установки укажите `ghcr.io/shurshick/wrtmonitor:1.2.0`. Канал `latest` обновляется отдельно после проверок. Переустановка версионированной базы не нужна. [Обновление и восстановление](docs/database-upgrades.md).
 
-Для 1.1.0 владелец [разрешил выпуск без физического E2E](certification/stable-readiness-v1.1.0.json). Скриншоты и браузерные тесты используют тестового агента, а не физический роутер.
+Для 1.2.0 владелец [разрешил выпуск без физического E2E](certification/stable-readiness-v1.2.0.json). Скриншоты и браузерные тесты используют тестового агента, а не физический роутер.
 
 Основа публичного выпуска `1.0.0`:
 
@@ -69,21 +69,21 @@ WrtMonitor — независимый проект, не связанный с O
 <table>
   <tr>
     <td><img src="docs/images/android/overview-dark.png" width="260" alt="Android: обзор роутера в тёмной теме"></td>
-    <td><img src="docs/images/android/clients-light.png" width="260" alt="Android: клиенты домашней сети"></td>
+    <td><img src="docs/images/android/map-light.png" width="260" alt="Android: карта сети"></td>
     <td><img src="docs/images/android/wifi-light.png" width="260" alt="Android: состояние Wi-Fi"></td>
   </tr>
   <tr>
     <td align="center">Обзор</td>
-    <td align="center">Клиенты</td>
+    <td align="center">Карта сети</td>
     <td align="center">Wi-Fi</td>
   </tr>
 </table>
 
-[Широкий экран](docs/images/android/overview-tablet-light.png) · [Настройки](docs/images/android/settings-dark.png)
+[Клиенты](docs/images/android/clients-light.png) · [Настройки](docs/images/android/settings-dark.png)
 
 ### Web Control Center
 
-Две темы, адаптивное меню и данные тестового роутера. [Описание разделов](docs/webui-1.1.md).
+Две темы, адаптивное меню и данные тестового роутера. [Описание разделов](docs/interfaces-1.2.md).
 
 [![Обзор состояния роутера в WrtMonitor](docs/images/web-overview.png)](docs/images/web-overview.png)
 
@@ -103,7 +103,7 @@ WrtMonitor — независимый проект, не связанный с O
 
 ### Web-терминал OpenWrt
 
-[![Интерактивная PTY-сессия OpenWrt через Web SSH в WrtMonitor](docs/images/web-terminal.png)](docs/images/web-terminal.png)
+[![Окно Web SSH перед подключением](docs/images/web-terminal.png)](docs/images/web-terminal.png)
 
 ## Быстрый старт
 
@@ -194,7 +194,7 @@ OpenWrt-агент можно установить:
 - [Жизненный цикл команд](docs/command-lifecycle.md)
 - [Проверка на реальном роутере](docs/real-router-testing.md)
 - [Android](docs/android.md)
-- [WebUI 1.1](docs/webui-1.1.md)
+- [WebUI и Android 1.2](docs/interfaces-1.2.md)
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 

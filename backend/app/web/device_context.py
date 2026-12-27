@@ -61,6 +61,7 @@ def build_client_context(
     for client in clients:
         mac_key = str(client.get("mac") or "").lower()
         observed = observations.get(mac_key, {})
+        client["link_signal"] = observed.get("signal")
         band = str(observed.get("band") or "").lower()
         if observed.get("connection_type") == "wifi":
             client["link_group"] = {
@@ -69,6 +70,8 @@ def build_client_context(
                 "5g": "Wi-Fi 5 ГГц",
                 "6g": "Wi-Fi 6 ГГц",
             }.get(band, "Wi-Fi")
+            if observed.get("ssid"):
+                client["link_group"] += f" · {observed['ssid']}"
         elif observed.get("connection_type") == "ethernet":
             client["link_group"] = "Ethernet"
         else:

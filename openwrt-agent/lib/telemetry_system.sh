@@ -185,15 +185,31 @@ thermal_json() {
 }
 
 traffic_json() {
-    values="$(awk 'NR > 2 && $1 !~ /^lo:/ { rx += $2; tx += $10 } END { printf "%d %d", rx, tx }' /proc/net/dev 2>/dev/null)"
-    rx="0"
-    tx="0"
-    IFS=' ' read -r rx tx <<EOF
-$values
-EOF
-    case "$rx" in ""|*[!0-9]*) rx="0" ;; esac
-    case "$tx" in ""|*[!0-9]*) tx="0" ;; esac
-    printf '{"rx_bytes":%s,"tx_bytes":%s}' "$rx" "$tx"
+    # Count bridge ports, not a second copy of their traffic on the bridge.
+    # BusyBox awk %d overflows after 2 GiB; keep decimal counters unsigned.
+    traffic_root="${WRTMONITOR_SYSTEM_ROOT:-}"
+    bridges=""
+    for bridge in "$traffic_root"/sys/class/net/*/bridge; do
+        [ -d "$bridge" ] || continue
+        device_path="${bridge%/bridge}"
+        bridges="$bridges ${device_path##*/}"
+    done
+    awk -v bridges="$bridges" '
+        BEGIN {
+            n = split(bridges, names, " ")
+            for (i = 1; i <= n; i++) skip[names[i]] = 1
+        }
+        NR > 2 {
+            sub(/:$/, "", $1)
+            if ($1 == "lo" || ($1 in skip)) next
+            if ($2 !~ /^[0-9]+$/ || $10 !~ /^[0-9]+$/) { invalid = 1; exit }
+            rx += $2; tx += $10; seen = 1
+        }
+        END {
+            if (!seen || invalid) exit 1
+            printf "{\"source\":\"netdev_no_bridges\",\"rx_bytes\":%.0f,\"tx_bytes\":%.0f}", rx, tx
+        }
+    ' "$traffic_root/proc/net/dev" 2>/dev/null || printf '{"rx_bytes":null,"tx_bytes":null}'
 }
 
 processes_json() {

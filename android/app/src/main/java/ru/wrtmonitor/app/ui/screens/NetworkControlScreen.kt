@@ -1,22 +1,12 @@
 package ru.wrtmonitor.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.wrtmonitor.app.api.dto.JsonArray
@@ -44,11 +31,7 @@ import ru.wrtmonitor.app.api.dto.JsonObject
 import ru.wrtmonitor.app.R
 import ru.wrtmonitor.app.api.ApiResult
 import ru.wrtmonitor.app.api.dto.ManagementOptionsDto
-import ru.wrtmonitor.app.api.dto.CommandDto
-import ru.wrtmonitor.app.api.dto.CommandPreviewDto
-import ru.wrtmonitor.app.api.dto.ClientProfileDto
 import ru.wrtmonitor.app.api.dto.DeviceDto
-import ru.wrtmonitor.app.api.dto.NetworkClientDto
 import ru.wrtmonitor.app.api.dto.TelemetryDto
 import ru.wrtmonitor.app.api.isUnauthorized
 import ru.wrtmonitor.app.data.RouterRepository
@@ -56,8 +39,6 @@ import ru.wrtmonitor.app.ui.components.InfoRow
 import ru.wrtmonitor.app.ui.components.ActionRow
 import ru.wrtmonitor.app.ui.components.ExpandableSettingsCard
 import ru.wrtmonitor.app.ui.components.MessageBanner
-import ru.wrtmonitor.app.ui.components.MetricTile
-import ru.wrtmonitor.app.ui.components.MultiOptionSelector
 import ru.wrtmonitor.app.ui.components.OptionSelector
 import ru.wrtmonitor.app.ui.components.PrimaryActionButton
 import ru.wrtmonitor.app.ui.components.RouterPageHeader
@@ -65,13 +46,8 @@ import ru.wrtmonitor.app.ui.components.SecondaryActionButton
 import ru.wrtmonitor.app.ui.components.SectionCard
 import ru.wrtmonitor.app.ui.components.StatusPill
 import ru.wrtmonitor.app.ui.components.SwitchSettingRow
-import ru.wrtmonitor.app.ui.components.TonalActionButton
 import ru.wrtmonitor.app.ui.components.WrtLoadingState
 import ru.wrtmonitor.app.ui.components.SelectOption
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 @Composable
 fun NetworkControlScreen(
     serverUrl: String,
@@ -182,7 +158,7 @@ fun NetworkControlScreen(
                         val lan = findInterface("lan")
                         val wan = findInterface("wan")
                         lanIp = lan?.optJsonArray("ipv4")?.optString(0).orEmpty()
-                        lanNetmask = lan?.optString("netmask").orEmpty()
+                        lanNetmask = lan?.optString("netmask")?.takeUnless { it == "null" }.orEmpty()
                         wanProtocol = wan?.optString("proto").orEmpty()
                         wanIp = wan?.optJsonArray("ipv4")?.optString(0).orEmpty()
                         wanNetmask = wan?.optString("netmask").orEmpty()
@@ -315,6 +291,7 @@ fun NetworkControlScreen(
                 else -> stringResource(R.string.stale_telemetry)
             },
             error = telemetry?.dataState?.kind == "error",
+            warning = true,
         )
     }
     val sectionAvailable = when (mode) {
@@ -446,7 +423,7 @@ fun NetworkControlScreen(
         }
     }
     if (mode == NetworkScreenMode.Internet && capabilities["network.lan.configure"] == true) {
-        ExpandableSettingsCard(stringResource(R.string.lan_settings), "$lanIp · $lanNetmask") {
+        ExpandableSettingsCard(stringResource(R.string.lan_settings), listOf(lanIp, lanNetmask).filter(String::isNotBlank).joinToString(" · ")) {
             OutlinedTextField(lanIp, { lanIp = it }, label = { Text(stringResource(R.string.router_ip)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OptionSelector(stringResource(R.string.netmask), lanNetmask, routerNetmaskOptions, { lanNetmask = it })
             PrimaryActionButton(
