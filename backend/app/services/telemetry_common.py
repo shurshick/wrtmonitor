@@ -105,6 +105,25 @@ def _optional_int(value: Any) -> int | None:
         return None
 
 
+def resource_usage(
+    values: dict[str, Any],
+) -> tuple[int | None, int | None, float | None]:
+    total = _optional_int(values.get("total_kb"))
+    if not total or total < 0:
+        return None, None, None
+    available = _optional_int(values.get("available_kb"))
+    if available is None:
+        available = _optional_int(values.get("free_kb"))
+    used = (
+        total - available
+        if available is not None
+        else _optional_int(values.get("used_kb"))
+    )
+    if used is None or not 0 <= used <= total:
+        return total, None, None
+    return total, used, 100 * used / total
+
+
 def _optional_percent(value: Any) -> int | None:
     parsed = _optional_nonnegative_int(value)
     return min(parsed, 100) if parsed is not None else None

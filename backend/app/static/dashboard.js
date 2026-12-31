@@ -18,7 +18,8 @@
   const rangeLabels = { live: '2 часа', '24h': '24 часа', '7d': '7 дней', '30d': '30 дней' };
 
   const formatRate = (value, compact = false) => {
-    const rate = Number(value) || 0;
+    if (!Number.isFinite(value)) return '—';
+    const rate = value;
     if (rate >= 1_000_000_000) return `${(rate / 1_000_000_000).toFixed(compact ? 1 : 2)} ${compact ? 'Г' : 'Гбит/с'}`;
     if (rate >= 1_000_000) return `${(rate / 1_000_000).toFixed(compact ? 1 : 2)} ${compact ? 'М' : 'Мбит/с'}`;
     if (rate >= 1_000) return `${(rate / 1_000).toFixed(compact ? 0 : 1)} ${compact ? 'к' : 'кбит/с'}`;
@@ -157,14 +158,18 @@
     canvas.height = height * ratio;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    empty.hidden = items.length >= 2;
-    if (items.length < 2) {
+    const allSeries = metricSeries();
+    const hasData = item => items.some(point => Number.isFinite(point[item.key]));
+    const available = allSeries.some(hasData);
+    empty.hidden = items.length >= 2 && available;
+    if (!empty.hidden) {
+      empty.textContent = available ? 'Накопление данных…' : 'Нет данных за период';
       legend.replaceChildren();
       for (const label of [...xAxis, ...yAxis]) label.textContent = '';
       return;
     }
 
-    const allSeries = metricSeries();
+    if (!allSeries.some(item => item.key !== hiddenSeries && hasData(item))) hiddenSeries = null;
     const series = allSeries.filter(item => item.key !== hiddenSeries);
     const observedMaximum = Math.max(0, ...items.flatMap((point) => series.map((item) => Number(point[item.key]) || 0)));
     const maximum = chartMetric === 'memory' || chartMetric === 'storage' ? 100 : niceMaximum(observedMaximum);
@@ -208,24 +213,31 @@
   };
 
   const renderValues = () => {
-    const last = points[points.length - 1];
-    if (!last) return;
-    document.querySelector('[data-live-rx]').textContent = formatRate(last.rx_bps);
-    document.querySelector('[data-live-tx]').textContent = formatRate(last.tx_bps);
-    document.querySelector('[data-live-load]').textContent = Number(last.load_1m || 0).toFixed(2);
-    document.querySelector('[data-live-memory]').textContent = `${Math.round(last.memory_percent || 0)}%`;
-    document.querySelector('[data-live-clients]').textContent = last.client_count || 0;
+    const last = points.at(-1);
     document.querySelector('[data-live-samples]').textContent = `${points.length} точек`;
     const coverage = document.querySelector('[data-chart-coverage]');
-    if (coverage) {
-      coverage.textContent = `${rangeLabels[loadedRange]} · ${formatCoverageTime(points[0]?.created_at)} — ${formatCoverageTime(last.created_at)}`;
+    if (coverage) coverage.textContent = last
+      ? `${rangeLabels[loadedRange]} · ${formatCoverageTime(points[0].created_at)} — ${formatCoverageTime(last.created_at)}`
+      : 'Нет данных за период';
+    document.querySelector('[data-live-rx]').textContent = formatRate(last?.rx_bps);
+    document.querySelector('[data-live-tx]').textContent = formatRate(last?.tx_bps);
+    if (loadedRange !== 'live') return;
+    const updated = document.querySelector('[data-live-updated]');
+    const timestamp = Date.parse(last?.created_at);
+    if (updated && Number.isFinite(timestamp)) {
+      updated.textContent = Math.max(0, Math.floor((Date.now() - timestamp) / 1000)) + ' сек назад';
     }
-    const memory = document.querySelector('.resource-lines progress');
-    if (memory && last.memory_percent != null) memory.value = last.memory_percent;
-    const storage = document.querySelector('[data-storage]');
-    if (storage && last.storage_percent != null) {
-      storage.textContent = Math.round(last.storage_percent) + '%';
-      storage.parentElement.nextElementSibling.value = last.storage_percent;
+    if (!last) return;
+    document.querySelector('[data-live-load]').textContent = Number.isFinite(last.load_1m) ? last.load_1m.toFixed(2) : '—';
+    document.querySelector('[data-live-clients]').textContent = last.client_count ?? '—';
+    for (const [selector, value] of [['[data-live-memory]', last.memory_percent], ['[data-storage]', last.storage_percent]]) {
+      const field = document.querySelector(selector);
+      if (!field) continue;
+      const available = Number.isFinite(value);
+      field.textContent = available ? Math.round(value) + '%' : '—';
+      const bar = field.parentElement.nextElementSibling;
+      bar.hidden = !available;
+      if (available) bar.value = value;
     }
   };
 
@@ -247,7 +259,10 @@
       if (state) state.textContent = `Загружено: ${rangeLabels[loadedRange]}`;
       render();
     } catch (error) {
-      if (serial === requestSerial && state) state.textContent = `Не удалось загрузить ${rangeLabels[requestedRange]}`;
+      if (serial !== requestSerial) return;
+      rangeName = loadedRange;
+      monitor.querySelectorAll('[data-chart-range]').forEach(item => item.classList.toggle('is-active', item.dataset.chartRange === loadedRange));
+      if (state) state.textContent = `Не удалось загрузить ${rangeLabels[requestedRange]}`;
       throw error;
     } finally {
       if (serial === requestSerial) {
@@ -277,8 +292,6 @@
     if (!document.hidden && rangeName === 'live') {
       try {
         await loadRange('live');
-        const updated = document.querySelector('[data-live-updated]');
-        if (updated && points.length) updated.textContent = 'только что';
       } catch (_) {
         // The last valid snapshot remains visible while the connection recovers.
       }
@@ -290,8 +303,6 @@
     if (document.hidden || rangeName !== 'live') return;
     try {
       await loadRange('live');
-      const updated = document.querySelector('[data-live-updated]');
-      if (updated && points.length) updated.textContent = 'только что';
     } catch (_) {
       // The fallback timer will retry after a transient disconnect.
     }

@@ -55,7 +55,7 @@ jobs:
       - name: Build Android for CodeQL
         if: matrix.language == 'java-kotlin'
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
           chmod +x ./gradlew
           ./gradlew :android:app:assembleDebug
       - uses: github/codeql-action/analyze@v4

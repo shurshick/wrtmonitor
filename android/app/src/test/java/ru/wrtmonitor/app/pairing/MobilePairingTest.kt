@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MobilePairingTest {
+    @Test
+    fun localPermissionIsOnlyRequestedForLocalEndpoints() {
+        assertTrue(needsLocalNetwork("http://192.168.1.222:8088"))
+        assertTrue(needsLocalNetwork("https://nas.local"))
+        assertTrue(needsLocalNetwork("http://[fd00::1]"))
+        assertFalse(needsLocalNetwork("https://sync.example.test"))
+        assertFalse(needsLocalNetwork("https://[2001:db8::1]"))
+        assertFalse(needsLocalNetwork(""))
+    }
+
     private val token = "A".repeat(43)
 
     @Test

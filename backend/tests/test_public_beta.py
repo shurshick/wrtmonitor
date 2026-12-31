@@ -2,8 +2,8 @@ import io
 import json
 import os
 import zipfile
-from datetime import UTC, datetime
-from uuid import uuid4
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +12,12 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.db import Base, get_engine, init_db
 from backend.app.main import app
-from backend.app.models import FeedbackRecord, User
+from backend.app.models import (
+    DeviceTelemetry,
+    DeviceTelemetryMetric,
+    FeedbackRecord,
+    User,
+)
 
 
 def postgres_e2e_enabled() -> bool:
@@ -31,8 +36,7 @@ def reset_database() -> None:
         db.commit()
 
 
-@pytest.mark.skipif(not postgres_e2e_enabled(), reason="PostgreSQL E2E required")
-def test_feedback_and_safe_diagnostic_report() -> None:
+def provision_beta_device():
     reset_database()
     client = TestClient(app)
     setup = client.post(
@@ -62,6 +66,31 @@ def test_feedback_and_safe_diagnostic_report() -> None:
     )
     assert provision.status_code == 200
     device_id = provision.json()["device_id"]
+    return client, headers, device_id
+
+
+@pytest.mark.skipif(not postgres_e2e_enabled(), reason="PostgreSQL E2E required")
+def test_empty_live_window_does_not_return_yesterdays_data():
+    client, headers, device_id = provision_beta_device()
+    old = datetime.now(UTC) - timedelta(days=1)
+    with sessionmaker(bind=get_engine())() as db:
+        db.add(
+            DeviceTelemetry(
+                id=uuid4(), device_id=UUID(device_id), created_at=old, payload={}
+            )
+        )
+        db.add(
+            DeviceTelemetryMetric(id=uuid4(), device_id=UUID(device_id), created_at=old)
+        )
+        db.commit()
+    url = f"/api/v1/devices/{device_id}/telemetry/history"
+    assert client.get(url + "?range=live", headers=headers).json()["points"] == []
+    assert len(client.get(url + "?range=7d", headers=headers).json()["points"]) == 1
+
+
+@pytest.mark.skipif(not postgres_e2e_enabled(), reason="PostgreSQL E2E required")
+def test_feedback_and_safe_diagnostic_report() -> None:
+    client, headers, device_id = provision_beta_device()
 
     feedback = client.post(
         "/api/v1/operations/feedback",

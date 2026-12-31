@@ -1159,6 +1159,12 @@ def test_command_lifecycle_retry_expiry_and_idempotent_result_e2e():
         return response.json()["command_id"]
 
     command_id = create_diagnostics()
+    premature = client.post(
+        f"/api/v1/agent/commands/{command_id}/result",
+        headers=agent_headers,
+        json={"status": "success", "result": {}},
+    )
+    assert premature.status_code == 409
     polled = client.get("/api/v1/agent/commands", headers=agent_headers)
     assert polled.status_code == 200
     assert polled.json()[0]["id"] == command_id

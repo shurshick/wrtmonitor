@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from .telemetry_common import TELEMETRY_STALE_SECONDS, _safe_float, _safe_int
+from .telemetry_common import (
+    TELEMETRY_STALE_SECONDS,
+    _safe_float,
+    _safe_int,
+    resource_usage,
+)
 from .telemetry_network import normalize_network_summary
 from .telemetry_wifi import normalize_wifi_summary
 
@@ -184,13 +189,7 @@ def build_health_snapshot(
 
     system = payload.get("system") or {}
     memory = system.get("memory") or {}
-    memory_total = _safe_int(memory.get("total_kb"))
-    memory_available = _safe_int(memory.get("available_kb", memory.get("free_kb")))
-    memory_percent = (
-        100 * max(0, memory_total - memory_available) / memory_total
-        if memory_total
-        else None
-    )
+    memory_percent = resource_usage(memory)[2]
     if memory_percent is None:
         memory_item = _state(
             "unknown", "Нет данных", "Использование памяти не получено", observed=False
@@ -221,13 +220,7 @@ def build_health_snapshot(
         memory_item = _state("ok", "Норма", f"Использовано {memory_percent:.0f}%")
 
     storage = payload.get("storage") or {}
-    storage_total = _safe_int(storage.get("total_kb"))
-    storage_available = _safe_int(storage.get("available_kb"))
-    storage_percent = (
-        100 * max(0, storage_total - storage_available) / storage_total
-        if storage_total
-        else None
-    )
+    storage_percent = resource_usage(storage)[2]
     if storage_percent is None:
         storage_item = _state(
             "unknown",

@@ -10,11 +10,10 @@ from sqlalchemy.orm import Session
 from ..models import DeviceTelemetry, DeviceTelemetryMetric
 from .telemetry_common import (
     TELEMETRY_WINDOWS,
+    resource_usage,
     _average_optional,
     _optional_float,
     _optional_int,
-    _safe_float,
-    _safe_int,
 )
 from .telemetry_network import normalize_network_summary
 from .telemetry_summary import build_telemetry_summary
@@ -39,15 +38,31 @@ def cleanup_device_telemetry(db: Session, device_id: UUID, keep: int) -> None:
 def record_device_telemetry_metric(
     db: Session, device_id: UUID, payload: dict[str, Any], created_at: datetime
 ) -> DeviceTelemetryMetric:
-    summary = build_telemetry_summary(payload)
-    rx_bytes = _optional_int(summary.get("traffic_rx_bytes"))
-    tx_bytes = _optional_int(summary.get("traffic_tx_bytes"))
     previous = db.scalars(
         select(DeviceTelemetryMetric)
         .where(DeviceTelemetryMetric.device_id == device_id)
         .order_by(DeviceTelemetryMetric.created_at.desc())
         .limit(1)
     ).first()
+    metric = _build_metric(payload, created_at, previous)
+    metric.device_id = device_id
+    db.add(metric)
+    return metric
+
+
+def _usage_percent(values: dict[str, Any]) -> float | None:
+    percent = resource_usage(values)[2]
+    return round(percent, 1) if percent is not None else None
+
+
+def _build_metric(
+    payload: dict[str, Any],
+    created_at: datetime,
+    previous: DeviceTelemetryMetric | None,
+) -> DeviceTelemetryMetric:
+    summary = build_telemetry_summary(payload)
+    rx_bytes = _optional_int(summary.get("traffic_rx_bytes"))
+    tx_bytes = _optional_int(summary.get("traffic_tx_bytes"))
     rx_bps = tx_bps = None
     source = (payload.get("traffic") or {}).get("source")
     if (
@@ -68,31 +83,20 @@ def record_device_telemetry_metric(
                 and tx_bytes >= previous.tx_bytes
             ):
                 tx_bps = round((tx_bytes - previous.tx_bytes) * 8 / elapsed)
-    memory_total = _optional_int(summary.get("memory_total_mb"))
-    memory_available = _optional_int(summary.get("memory_available_mb"))
-    storage_total = _optional_int(summary.get("storage_total_mb"))
-    storage_available = _optional_int(summary.get("storage_available_mb"))
     network = normalize_network_summary(payload)
     wifi = normalize_wifi_summary(payload)
     metric = DeviceTelemetryMetric(
         id=uuid4(),
-        device_id=device_id,
         rx_bps=rx_bps,
         tx_bps=tx_bps,
         rx_bytes=rx_bytes,
         tx_bytes=tx_bytes,
         load_1m=_optional_float(summary.get("load_1m")),
-        memory_percent=round(
-            100 * max(0, memory_total - memory_available) / memory_total, 1
-        )
-        if memory_total and memory_available is not None
-        else None,
+        memory_percent=_usage_percent(
+            (payload.get("system") or {}).get("memory") or {}
+        ),
         temperature_celsius=_optional_float(summary.get("temperature_celsius")),
-        storage_percent=round(
-            100 * max(0, storage_total - storage_available) / storage_total, 1
-        )
-        if storage_total and storage_available is not None
-        else None,
+        storage_percent=_usage_percent(payload.get("storage") or {}),
         client_count=_optional_int(summary.get("client_count")),
         interfaces={"items": network.get("interfaces") or [], "traffic_source": source},
         wifi={
@@ -101,7 +105,6 @@ def record_device_telemetry_metric(
         },
         created_at=created_at,
     )
-    db.add(metric)
     return metric
 
 
@@ -123,44 +126,39 @@ def device_telemetry_history(
     limit: int = 60,
     range_name: str | None = None,
 ) -> list[dict[str, Any]]:
+    cutoff = None
     if range_name:
         window, target_points = TELEMETRY_WINDOWS.get(
             range_name, TELEMETRY_WINDOWS["live"]
         )
+        cutoff = datetime.now(UTC) - window
         rows = list(
             db.scalars(
                 select(DeviceTelemetryMetric)
                 .where(
                     DeviceTelemetryMetric.device_id == device_id,
-                    DeviceTelemetryMetric.created_at >= datetime.now(UTC) - window,
+                    DeviceTelemetryMetric.created_at >= cutoff,
                 )
                 .order_by(DeviceTelemetryMetric.created_at.asc())
             ).all()
         )
         if rows and hasattr(rows[0], "rx_bps"):
             return downsample_telemetry_metrics(rows, target_points)
-    metric_rows = list(
-        reversed(
-            list(
-                db.scalars(
-                    select(DeviceTelemetryMetric)
-                    .where(DeviceTelemetryMetric.device_id == device_id)
-                    .order_by(DeviceTelemetryMetric.created_at.desc())
-                    .limit(max(2, min(limit, 360)))
-                ).all()
-            )
-        )
-    )
-    if metric_rows and hasattr(metric_rows[0], "rx_bps"):
-        return [metric_history_point(row) for row in metric_rows]
-    rows = list(
-        db.scalars(
-            select(DeviceTelemetry)
-            .where(DeviceTelemetry.device_id == device_id)
-            .order_by(DeviceTelemetry.created_at.desc())
-            .limit(max(2, min(limit, 120)))
+    else:
+        metrics = db.scalars(
+            select(DeviceTelemetryMetric)
+            .where(DeviceTelemetryMetric.device_id == device_id)
+            .order_by(DeviceTelemetryMetric.created_at.desc())
+            .limit(max(2, min(limit, 360)))
         ).all()
-    )
+        if metrics and hasattr(metrics[0], "rx_bps"):
+            return [metric_history_point(row) for row in reversed(metrics)]
+    query = select(DeviceTelemetry).where(DeviceTelemetry.device_id == device_id)
+    if cutoff is not None:
+        query = query.where(DeviceTelemetry.created_at >= cutoff)
+    rows = db.scalars(
+        query.order_by(DeviceTelemetry.created_at.desc()).limit(max(2, min(limit, 120)))
+    ).all()
     return build_telemetry_history(reversed(rows))
 
 
@@ -224,55 +222,11 @@ def build_telemetry_history(
     rows: Any,
 ) -> list[dict[str, Any]]:
     points: list[dict[str, Any]] = []
-    previous: tuple[datetime, int, int] | None = None
-    previous_source = None
+    previous = None
     for row in rows:
         payload = row.payload if isinstance(row.payload, dict) else {}
-        summary = build_telemetry_summary(payload)
-        source = (payload.get("traffic") or {}).get("source")
-        rx_bytes = _safe_int(summary.get("traffic_rx_bytes"))
-        tx_bytes = _safe_int(summary.get("traffic_tx_bytes"))
-        rx_bps = tx_bps = 0
-        if source != previous_source or (source and previous is None):
-            rx_bps = tx_bps = None
-        elif previous is not None:
-            previous_at, previous_rx, previous_tx = previous
-            elapsed = (row.created_at - previous_at).total_seconds()
-            if elapsed > 0:
-                if rx_bytes >= previous_rx:
-                    rx_bps = round((rx_bytes - previous_rx) * 8 / elapsed)
-                if tx_bytes >= previous_tx:
-                    tx_bps = round((tx_bytes - previous_tx) * 8 / elapsed)
-        memory_total = _safe_int(summary.get("memory_total_mb"))
-        memory_available = _safe_int(summary.get("memory_available_mb"))
-        storage_total = _safe_int(summary.get("storage_total_mb"))
-        storage_available = _safe_int(summary.get("storage_available_mb"))
-        points.append(
-            {
-                "created_at": row.created_at.isoformat(),
-                "rx_bps": rx_bps,
-                "tx_bps": tx_bps,
-                "rx_bytes": rx_bytes,
-                "tx_bytes": tx_bytes,
-                "load_1m": _safe_float(summary.get("load_1m")),
-                "memory_percent": round(
-                    100 * max(0, memory_total - memory_available) / memory_total, 1
-                )
-                if memory_total
-                else 0,
-                "temperature_celsius": _optional_float(
-                    summary.get("temperature_celsius")
-                ),
-                "storage_percent": round(
-                    100 * max(0, storage_total - storage_available) / storage_total, 1
-                )
-                if storage_total
-                else None,
-                "client_count": _safe_int(summary.get("client_count")),
-            }
-        )
-        previous_source = source
-        previous = (row.created_at, rx_bytes, tx_bytes)
+        previous = _build_metric(payload, row.created_at, previous)
+        points.append(metric_history_point(previous))
     return points
 
 
