@@ -14,9 +14,11 @@
   </article>
   <article class="stat-card">
     <span class="stat-card__label">Память</span>
+    {% if system_view.memory_used is not none %}
     <strong>{{ system_view.memory_used|size_kb }} из {{ system_view.memory_total|size_kb }}</strong>
     <div class="progress" title="Использовано {{ system_view.memory_percent }}%"><span style="width: {{ system_view.memory_percent }}%"></span></div>
     <small>использовано {{ system_view.memory_percent }}%</small>
+    {% else %}<strong>Нет данных</strong>{% endif %}
   </article>
   <article class="stat-card">
     <span class="stat-card__label">Нагрузка системы</span>
@@ -49,7 +51,11 @@
   <section class="card workspace-card">
     <div class="card__heading"><div><p class="eyebrow">Ресурсы</p><h2>Использование</h2></div></div>
     <div class="resource-list">
+      {% if system_view.storage_used is not none %}
       <div class="resource-item"><div><span>Встроенная память</span><strong>{{ system_view.storage_used|size_kb }} из {{ system_view.storage_total|size_kb }}</strong></div><div class="progress"><span style="width: {{ system_view.storage_percent }}%"></span></div></div>
+      {% else %}
+      <div class="resource-item"><div><span>Встроенная память</span><strong>Нет данных</strong></div></div>
+      {% endif %}
       <div class="resource-item"><div><span>Сетевые соединения</span><strong>{{ system_summary.conntrack_count or 0 }} из {{ system_summary.conntrack_max or 0 }}</strong></div><div class="progress"><span style="width: {{ system_view.conntrack_percent }}%"></span></div></div>
       <div class="resource-item"><div><span>Температура</span><strong>{% if thermal.get('available') %}{{ (thermal.get('milli_celsius', 0) / 1000)|round(1) }} °C{% else %}измерение не поддерживается{% endif %}</strong></div></div>
       <div class="resource-item"><div><span>Процессы</span><strong>{{ processes.get('count') or 'нет данных' }}</strong></div></div>

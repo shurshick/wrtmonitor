@@ -52,6 +52,11 @@ fun normalizePairingServerUrl(value: String): String {
     return trimmed
 }
 
+internal fun needsLocalNetwork(serverUrl: String): Boolean {
+    val host = runCatching { URI(serverUrl).host?.lowercase() }.getOrNull() ?: return false
+    return isLocalHost(host) || host.endsWith(".local") || '.' !in host && ':' !in host
+}
+
 private fun isLocalHost(host: String): Boolean {
     if (host == "localhost") return true
     val literal = host.removePrefix("[").removeSuffix("]")

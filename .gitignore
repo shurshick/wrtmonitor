@@ -10,6 +10,7 @@ pytest-results*.xml
 .ci-*.sh
 *.pyc
 .gradle/
+.kotlin/
 build/
 dist/
 local.properties

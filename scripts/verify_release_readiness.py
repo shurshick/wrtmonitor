@@ -68,7 +68,7 @@ def verify_stable(version: str) -> str:
         raise ValueError("Missing or stale stable release decision")
     reports = decision.get("hardware_reports")
     if (
-        version in {"1.1.0", "1.2.0"}
+        version in {"1.1.0", "1.2.0", "1.2.1"}
         and reports == []
         and decision.get("exception") == "physical_e2e_not_run"
         and decision.get("approval")

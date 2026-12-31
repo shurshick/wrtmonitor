@@ -279,7 +279,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew
       - run: ./gradlew :android:app:assembleDebug
@@ -311,6 +311,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
       - name: Run Android UI tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -348,7 +349,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew
       - name: Restore Android release signing key
@@ -366,8 +367,8 @@ jobs:
         run: ./gradlew :android:app:assembleRelease
       - name: Verify Android signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release.apk | sed -n '1p' > "$RUNNER_TEMP/apk-metadata.txt"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging android/app/build/outputs/apk/release/app-release.apk | sed -n '1p' > "$RUNNER_TEMP/apk-metadata.txt"
           grep -F "versionName='$RELEASE_VERSION'" "$RUNNER_TEMP/apk-metadata.txt"
           grep -F "versionCode='$(cat VERSION_CODE)'" "$RUNNER_TEMP/apk-metadata.txt"
       - run: tar -czf "wrtmonitor-openwrt-agent-v$RELEASE_VERSION.tar.gz" -C openwrt-agent .

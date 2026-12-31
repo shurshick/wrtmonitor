@@ -62,8 +62,8 @@
       {% endif %}
     </header>
     <div class="live-rates">
-      <div><span class="live-rates__mark live-rates__mark--rx"></span><span>Приём</span><strong data-live-rx>0 бит/с</strong></div>
-      <div><span class="live-rates__mark live-rates__mark--tx"></span><span>Передача</span><strong data-live-tx>0 бит/с</strong></div>
+      <div><span class="live-rates__mark live-rates__mark--rx"></span><span>Приём</span><strong data-live-rx>—</strong></div>
+      <div><span class="live-rates__mark live-rates__mark--tx"></span><span>Передача</span><strong data-live-tx>—</strong></div>
     </div>
     <div class="chart-layout">
       <div class="chart-y-axis" aria-hidden="true"><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span><span data-chart-y></span></div>
@@ -99,9 +99,9 @@
     <section class="dashboard-card dashboard-card--system">
       <header class="dashboard-card__header"><div><span class="eyebrow">Система</span><h2>Ресурсы роутера</h2></div><a href="/devices/{{ device.id }}?section=system">Подробнее</a></header>
       <div class="resource-lines">
-        <div>Память <strong data-live-memory>{{ system_view.memory_percent }}%</strong></div>
-        <progress max="100" value="{{ system_view.memory_percent }}" aria-label="Занято памяти"></progress>
-        {% if system_view.storage_total %}
+        <div>Память <strong data-live-memory>{{ system_view.memory_percent ~ '%' if system_view.memory_percent is not none else '—' }}</strong></div>
+        <progress max="100" {% if system_view.memory_percent is not none %}value="{{ system_view.memory_percent }}"{% else %}hidden{% endif %} aria-label="Занято памяти"></progress>
+        {% if system_view.storage_percent is not none %}
         <div>Накопитель <strong data-storage>{{ system_view.storage_percent }}%</strong></div>
         <progress max="100" value="{{ system_view.storage_percent }}" aria-label="Занято на накопителе"></progress>
         {% endif %}

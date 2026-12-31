@@ -1,6 +1,11 @@
 package ru.wrtmonitor.app
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import ru.wrtmonitor.app.pairing.needsLocalNetwork
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +159,7 @@ fun WrtMonitorApp() {
     val refreshCoordinator = remember { SessionRefreshCoordinator() }
     var tab by rememberSaveable { mutableStateOf(Tab.Routers) }
     var selectedDevice by rememberSaveable(saver = deviceStateSaver) { mutableStateOf<DeviceDto?>(null) }
-    var deviceListRefreshNonce by remember { mutableStateOf(0) }
+    var deviceListRefreshNonce by remember { mutableIntStateOf(0) }
     var qrScannerOpen by remember { mutableStateOf(false) }
     var pendingPairing by remember { mutableStateOf<MobilePairingSetup?>(null) }
     var pairingError by remember { mutableStateOf("") }
@@ -202,6 +207,19 @@ fun WrtMonitorApp() {
     }
 
     WrtMonitorTheme(darkTheme = isDarkTheme) {
+        val endpoint = pendingPairing?.serverUrl ?: serverUrl
+        if (android.os.Build.VERSION.SDK_INT >= 37 && needsLocalNetwork(endpoint)) {
+            val permission = android.Manifest.permission.ACCESS_LOCAL_NETWORK
+            var waiting by remember(endpoint) {
+                mutableStateOf(context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            }
+            val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                waiting = false
+                if (!granted) android.widget.Toast.makeText(context, R.string.local_network_required, android.widget.Toast.LENGTH_LONG).show()
+            }
+            LaunchedEffect(endpoint) { if (waiting) request.launch(permission) }
+            if (waiting) return@WrtMonitorTheme
+        }
         when {
             qrScannerOpen -> {
                 QrScannerScreen(

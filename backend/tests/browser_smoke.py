@@ -744,6 +744,30 @@ def assert_journal_race(page: Page, *, release_before_click: bool) -> None:
         page.unroute(current_url, hold_background)
 
 
+def assert_history_states(page: Page) -> None:
+    endpoint = "**/live?range=*"
+    page.route(endpoint, lambda route: route.fulfill(status=503), times=1)
+    page.locator('[data-chart-range="7d"]').click()
+    expect(page.locator("[data-chart-state]")).to_contain_text("Не удалось")
+    expect(page.locator("[data-chart-range].is-active")).to_have_attribute(
+        "data-chart-range", "24h"
+    )
+    page.route(endpoint, lambda route: route.fulfill(json={"points": []}), times=1)
+    page.locator('[data-chart-range="30d"]').click()
+    expect(page.locator("[data-live-samples]")).to_have_text("0 точек")
+    expect(page.locator("[data-chart-coverage]")).to_have_text("Нет данных за период")
+    point = {"created_at": "2025-01-01T00:00:00Z", "rx_bps": None, "tx_bps": 0}
+    page.route(endpoint, lambda route: route.fulfill(json={"points": [point]}), times=1)
+    page.locator('[data-chart-range="live"]').click()
+    expect(page.locator("[data-live-monitor]")).to_have_attribute(
+        "data-loaded-range", "live"
+    )
+    expect(page.locator("[data-live-rx]")).to_have_text("—")
+    expect(page.locator("[data-live-tx]")).to_have_text("0 бит/с")
+    expect(page.locator("[data-live-memory]")).to_have_text("—")
+    expect(page.locator("[data-live-updated]")).to_contain_text("сек назад")
+
+
 def run() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     device_id, device_token = prepare_router()
@@ -903,6 +927,8 @@ def run() -> None:
                         path=str(ARTIFACTS / f"{name}-overview-24h-memory.png"),
                         full_page=True,
                     )
+                    if name == "desktop":
+                        assert_history_states(page)
                 if section == "terminal":
                     assert (
                         page.locator(".device-content > .section-heading").count() == 0

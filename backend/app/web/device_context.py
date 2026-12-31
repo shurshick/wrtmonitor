@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import Settings
+from ..services.telemetry_common import resource_usage
 from ..models import ClientProfile, DeviceCommand, NetworkClient
 from ..services.client_registry import client_response
 from ..services.command_store import (
@@ -366,11 +367,8 @@ def build_system_view(
         if telemetry_created_at
         else None
     )
-    memory_total = int(memory.get("total_kb", 0) or 0)
-    memory_available = int(memory.get("available_kb", memory.get("free_kb", 0)) or 0)
-    memory_used = max(0, memory_total - memory_available)
-    storage_total = int(storage.get("total_kb", 0) or 0)
-    storage_used = int(storage.get("used_kb", 0) or 0)
+    memory_total, memory_used, memory_percent = resource_usage(memory)
+    storage_total, storage_used, storage_percent = resource_usage(storage)
     conntrack_count = int(system_summary.get("conntrack_count", 0) or 0)
     conntrack_max = int(system_summary.get("conntrack_max", 0) or 0)
     try:
@@ -388,12 +386,16 @@ def build_system_view(
     )
     return age, {
         "memory_total": memory_total,
-        "memory_available": memory_available,
+        "memory_available": memory_total - memory_used
+        if memory_used is not None
+        else None,
         "memory_used": memory_used,
-        "memory_percent": percent(memory_used, memory_total),
+        "memory_percent": round(memory_percent) if memory_percent is not None else None,
         "storage_total": storage_total,
         "storage_used": storage_used,
-        "storage_percent": percent(storage_used, storage_total),
+        "storage_percent": round(storage_percent)
+        if storage_percent is not None
+        else None,
         "conntrack_percent": percent(conntrack_count, conntrack_max),
         "load_1m": load_1m,
         "cpu_cores": cpu_cores,

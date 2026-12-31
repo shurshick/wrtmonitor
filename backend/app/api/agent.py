@@ -217,6 +217,9 @@ def command_result(
         if payload.status == "running":
             raise HTTPException(status_code=409, detail="Command expired")
         return {"status": "expired"}
+    # A retry may be queued again while the first delivery's result is in flight.
+    if command.status == "queued" and command.picked_at is None:
+        raise HTTPException(status_code=409, detail="Command has not been delivered")
     transient_wifi_qr = command.command_type == "wifi.get_qr"
     if payload.status == "running":
         if command.status not in {"sent", "running"}:
