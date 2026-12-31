@@ -143,6 +143,7 @@ private val deviceStateSaver = Saver<androidx.compose.runtime.MutableState<Devic
 @Composable
 fun WrtMonitorApp() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val sessionStore = remember { SessionStore(context) }
     val systemDarkTheme = isSystemInDarkTheme()
     var isDarkTheme by remember { mutableStateOf(sessionStore.darkTheme ?: systemDarkTheme) }
@@ -228,7 +229,7 @@ fun WrtMonitorApp() {
                             pendingPairing = parseMobilePairingPayload(raw)
                             pairingError = ""
                         } catch (_: MobilePairingPayloadException) {
-                            pairingError = context.getString(R.string.pairing_qr_invalid)
+                            pairingError = resources.getString(R.string.pairing_qr_invalid)
                         }
                         qrScannerOpen = false
                     },
@@ -243,7 +244,7 @@ fun WrtMonitorApp() {
                     setup = setup,
                     onConnected = { result ->
                         if (result.serverUrl != setup.serverUrl) {
-                            pairingError = context.getString(R.string.pairing_qr_invalid)
+                            pairingError = resources.getString(R.string.pairing_qr_invalid)
                             pendingPairing = null
                         } else {
                             persistSession(
@@ -272,7 +273,7 @@ fun WrtMonitorApp() {
                             serverUrl = normalized
                             pairingError = ""
                         } catch (_: MobilePairingPayloadException) {
-                            pairingError = context.getString(R.string.server_url_invalid)
+                            pairingError = resources.getString(R.string.server_url_invalid)
                         }
                     },
                     onScanQr = {

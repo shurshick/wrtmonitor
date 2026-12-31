@@ -1,7 +1,7 @@
 package ru.wrtmonitor.app.ui.screens
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +81,7 @@ fun AppSettingsScreen(
     onLogout: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var serverUrl by remember(currentServerUrl) { mutableStateOf(currentServerUrl) }
     var serverUrlError by remember { mutableStateOf("") }
@@ -137,7 +138,7 @@ fun AppSettingsScreen(
                         }) {
                             is ApiResult.Success -> {
                                 feedbackText = ""
-                                context.getString(R.string.feedback_sent)
+                                resources.getString(R.string.feedback_sent)
                             }
                             is ApiResult.Error -> result.message
                         }
@@ -193,7 +194,7 @@ fun AppSettingsScreen(
                         onSave(normalizePairingServerUrl(serverUrl))
                         serverUrlError = ""
                     } catch (_: MobilePairingPayloadException) {
-                        serverUrlError = context.getString(R.string.server_url_invalid)
+                        serverUrlError = resources.getString(R.string.server_url_invalid)
                     }
                 })
                 SecondaryActionButton(stringResource(R.string.logout), onLogout)
@@ -228,7 +229,7 @@ fun AppSettingsScreen(
             if (accountMessage.isNotBlank()) Text(accountMessage, style = MaterialTheme.typography.bodySmall)
             PrimaryActionButton(stringResource(R.string.change_password), {
                 scope.launch {
-                    val successMessage = context.getString(R.string.password_changed_login_again)
+                    val successMessage = resources.getString(R.string.password_changed_login_again)
                     accountMessage = when (val result = withContext(Dispatchers.IO) {
                         api.changePassword(currentPassword, newPassword)
                     }) {
@@ -398,7 +399,7 @@ private fun AboutScreen(
 }
 
 private fun appVersionName(context: android.content.Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-private fun openUrl(context: android.content.Context, url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+private fun openUrl(context: android.content.Context, url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 private fun checkForUpdate(currentVersion: String): UpdateState {
     val (status, response) = SharedHttpClient.request(
         RELEASES_URL,
@@ -442,7 +443,7 @@ internal fun resolveUpdateState(currentVersion: String, response: String): Updat
 
 private fun downloadAndInstallApk(context: android.content.Context, version: String, url: String) {
     val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "-")
-    val request = android.app.DownloadManager.Request(Uri.parse(url)).apply {
+    val request = android.app.DownloadManager.Request(url.toUri()).apply {
         setMimeType("application/vnd.android.package-archive")
         setTitle(context.getString(R.string.update_download_title, version))
         setDestinationInExternalFilesDir(

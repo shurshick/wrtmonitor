@@ -133,7 +133,7 @@ internal fun ClientDetails(
     }
     val profileOptions = listOf(SelectOption("", stringResource(R.string.no_profile))) +
         profiles.map { SelectOption(it.id, it.name) }
-    val useRussian = Locale.getDefault().language == "ru"
+    val useRussian = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ru"
     val availablePresets = policyPresets.filter { canShapePolicy || !it.requiresShaping }
     val presetOptions = listOf(SelectOption("custom", stringResource(R.string.client_mode_custom))) +
         availablePresets.map { SelectOption(it.id, if (useRussian) it.label else it.labelEn) }

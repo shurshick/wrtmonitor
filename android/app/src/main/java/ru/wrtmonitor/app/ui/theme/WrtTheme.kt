@@ -1,5 +1,6 @@
 package ru.wrtmonitor.app.ui.theme
 
+import androidx.core.graphics.drawable.toDrawable
 import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -115,9 +116,9 @@ fun WrtMonitorTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            window.setBackgroundDrawable((
                 if (darkTheme) 0xFF101317.toInt() else android.graphics.Color.WHITE
-            ))
+            ).toDrawable())
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !darkTheme
                 isAppearanceLightNavigationBars = !darkTheme

@@ -8,6 +8,8 @@ val appVersionCode = rootProject.file("VERSION_CODE").readText().trim().toInt()
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
+    lint { warningsAsErrors = true }
+
     namespace = "ru.wrtmonitor.app"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
@@ -70,12 +72,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    implementation("com.google.zxing:core:3.5.3")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.google.zxing:core:3.6.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-sse:5.5.1")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

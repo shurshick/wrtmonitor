@@ -75,7 +75,6 @@ import ru.wrtmonitor.app.ui.components.SwitchSettingRow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 internal fun ClientsList(
@@ -92,7 +91,7 @@ internal fun ClientsList(
     val onlineCount = clients.count(NetworkClientDto::online)
     val recentCount = clients.count { it.presenceState == "recent" }
     val offlineCount = clients.size - onlineCount - recentCount
-    val query = search.trim().lowercase(Locale.getDefault())
+    val query = search.trim().lowercase()
     val filtered = clients.filter { client ->
         val stateMatches = when (filter) {
             ClientsFilter.All -> true
@@ -107,7 +106,7 @@ internal fun ClientsList(
             client.currentIpv4,
             client.mac,
             client.wifiSsid,
-        ).joinToString(" ").lowercase(Locale.getDefault())
+        ).joinToString(" ").lowercase()
         stateMatches && (query.isBlank() || query in searchable)
     }
 
@@ -171,7 +170,7 @@ internal fun ClientsList(
 
     val groups = filtered.groupBy(::clientGroupKey).toList().sortedWith(
         compareBy<Pair<String, List<NetworkClientDto>>> { when (it.first) { "recent" -> 1; "offline" -> 2; else -> 0 } }
-            .thenBy { it.first.lowercase(Locale.getDefault()) },
+            .thenBy { it.first.lowercase() },
     )
     groups.forEach { (key, groupClients) ->
         ClientGroup(
@@ -187,7 +186,7 @@ internal fun ClientsList(
                         else -> 2
                     }
                 }
-                    .thenBy { clientDisplayNameRaw(it).lowercase(Locale.getDefault()) },
+                    .thenBy { clientDisplayNameRaw(it).lowercase() },
             ),
             onOpenClient = onOpenClient,
         )

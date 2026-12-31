@@ -1,5 +1,6 @@
 package ru.wrtmonitor.app.data
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -24,25 +25,28 @@ class SessionStore(context: Context) : SessionStorage {
         prefs = securePreferences(context)
     }
 
-    var serverUrl: String get() = prefs.getString("server_url", "").orEmpty(); set(value) = prefs.edit().putString("server_url", value).apply()
-    var accessToken: String get() = prefs.getString("access_token", "").orEmpty(); set(value) = prefs.edit().putString("access_token", value).apply()
-    var refreshToken: String get() = prefs.getString("refresh_token", "").orEmpty(); set(value) = prefs.edit().putString("refresh_token", value).apply()
+    var serverUrl: String get() = prefs.getString("server_url", "").orEmpty(); set(value) = prefs.edit { putString("server_url", value) }
+    var accessToken: String get() = prefs.getString("access_token", "").orEmpty(); set(value) = prefs.edit { putString("access_token", value) }
+    var refreshToken: String get() = prefs.getString("refresh_token", "").orEmpty(); set(value) = prefs.edit { putString("refresh_token", value) }
     var darkTheme: Boolean?
         get() = if (prefs.contains("dark_theme")) prefs.getBoolean("dark_theme", true) else null
         set(value) {
-            val editor = prefs.edit()
-            if (value == null) editor.remove("dark_theme") else editor.putBoolean("dark_theme", value)
-            editor.apply()
+            prefs.edit {
+                if (value == null) remove("dark_theme") else putBoolean("dark_theme", value)
+            }
         }
     override fun saveSession(serverUrl: String, accessToken: String, refreshToken: String) {
-        prefs.edit()
-            .putString("server_url", serverUrl)
-            .putString("access_token", accessToken)
-            .putString("refresh_token", refreshToken)
-            .apply()
+        prefs.edit {
+            putString("server_url", serverUrl)
+            putString("access_token", accessToken)
+            putString("refresh_token", refreshToken)
+        }
     }
-    fun clearSession() = prefs.edit().remove("access_token").remove("refresh_token").apply()
-    fun clearAll() = prefs.edit().clear().apply()
+    fun clearSession() = prefs.edit {
+        remove("access_token")
+        remove("refresh_token")
+    }
+    fun clearAll() = prefs.edit { clear() }
 
     private fun securePreferences(context: Context): SharedPreferences {
         fun create(): SharedPreferences {
